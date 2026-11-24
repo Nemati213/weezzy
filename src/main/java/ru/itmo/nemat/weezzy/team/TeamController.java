@@ -8,12 +8,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.nemat.weezzy.security.JwtAuthenticatedUser;
 import ru.itmo.nemat.weezzy.team.dto.CreateTeamRequest;
 import ru.itmo.nemat.weezzy.team.dto.TeamResponse;
+import ru.itmo.nemat.weezzy.team.dto.UpdateTeamRequest;
 
 import java.net.URI;
 import java.util.UUID;
@@ -39,6 +41,15 @@ public class TeamController {
 			@PathVariable UUID teamId
 	) {
 		return ResponseEntity.ok(service.findByIdForUser(authenticatedUser.id(), teamId));
+	}
+
+	@PutMapping("/{teamId}")
+	public ResponseEntity<TeamResponse> updateTeam(
+			@AuthenticationPrincipal JwtAuthenticatedUser user,
+			@PathVariable UUID teamId,
+			@Valid @RequestBody UpdateTeamRequest request
+	) {
+		return ResponseEntity.ok(service.updateForUser(user.id(), teamId, request));
 	}
 
 	@DeleteMapping("/{teamId}/members/me")

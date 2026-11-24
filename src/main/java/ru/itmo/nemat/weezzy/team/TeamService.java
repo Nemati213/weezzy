@@ -12,6 +12,7 @@ import ru.itmo.nemat.weezzy.profile.photo.dto.ProfilePhotoResponse;
 import ru.itmo.nemat.weezzy.team.dto.CreateTeamRequest;
 import ru.itmo.nemat.weezzy.team.dto.TeamMemberResponse;
 import ru.itmo.nemat.weezzy.team.dto.TeamResponse;
+import ru.itmo.nemat.weezzy.team.dto.UpdateTeamRequest;
 import ru.itmo.nemat.weezzy.team.invitation.TeamInvitationService;
 import ru.itmo.nemat.weezzy.team.member.TeamMember;
 import ru.itmo.nemat.weezzy.team.member.TeamMemberId;
@@ -79,6 +80,24 @@ public class TeamService {
 			throw new TeamNotFoundException(teamId);
 		}
 		return toResponse(team, members);
+	}
+
+	@Transactional
+	public TeamResponse updateForUser(UUID userId, UUID teamId, UpdateTeamRequest request) {
+		Team team = accessService.requireOwnedForUpdate(userId, teamId);
+		accessService.ensureActive(team);
+		Profile owner = team.getOwnerProfile();
+		if (owner.getStatus() != ProfileStatus.ACTIVE) {
+			throw new TeamProfileNotActiveException(owner.getId());
+		}
+		team.setName(request.name().strip());
+		team.setPurpose(request.purpose().strip());
+		team.setDescription(normalizeDescription(request.description()));
+		teamRepository.flush();
+		return toResponse(team, memberVisibilityService.filter(
+				memberRepository.findByTeamIdOrderByJoinedAtAscProfileIdAsc(teamId),
+				owner.getId()
+		));
 	}
 
 	@Transactional

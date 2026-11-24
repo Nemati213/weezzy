@@ -28,6 +28,7 @@ import ru.itmo.nemat.weezzy.profile.ProfileStatus;
 import ru.itmo.nemat.weezzy.support.AuthenticatedTestUser;
 import ru.itmo.nemat.weezzy.support.AuthenticatedTestUser.TestProfile;
 import ru.itmo.nemat.weezzy.team.dto.CreateTeamRequest;
+import ru.itmo.nemat.weezzy.team.dto.UpdateTeamRequest;
 import ru.itmo.nemat.weezzy.team.invitation.TeamInvitation;
 import ru.itmo.nemat.weezzy.team.invitation.TeamInvitationRepository;
 import ru.itmo.nemat.weezzy.team.member.TeamMember;
@@ -49,6 +50,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -393,6 +395,181 @@ class TeamControllerTests {
 		mockMvc.perform(owner.owner().authorize(get("/api/teams/" + teamId)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.members.length()").value(2));
+	}
+
+	@Test
+	void ownerUpdatesTeamWithoutChangingOwnershipStatusOrMembers() throws Exception {
+		TestProfile owner = activeProfile("Owner");
+		UUID teamId = createTeam(owner);
+		TestProfile teammate = activeProfile("Teammate");
+		addMember(teamId, teammate);
+		LocalDateTime staleUpdatedAt = LocalDateTime.now().minusDays(1);
+		jdbcTemplate.update("UPDATE teams SET updated_at = ? WHERE id = ?",
+				staleUpdatedAt, teamId);
+		TestProfile other = activeProfile("Other");
+
+		mockMvc.perform(owner.owner().authorize(put("/api/teams/" + teamId))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(Map.of(
+								"name", "  New name  ",
+								"purpose", "  New purpose  ",
+								"description", "  New description  ",
+								"ownerProfileId", other.id(),
+								"status", "ARCHIVED",
+								"members", List.of(other.id())
+						))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(teamId.toString()))
+				.andExpect(jsonPath("$.name").value("New name"))
+				.andExpect(jsonPath("$.purpose").value("New purpose"))
+				.andExpect(jsonPath("$.description").value("New description"))
+				.andExpect(jsonPath("$.ownerProfileId").value(owner.id()))
+				.andExpect(jsonPath("$.status").value("ACTIVE"))
+				.andExpect(jsonPath("$.members.length()").value(2))
+				.andExpect(jsonPath("$.positions.length()").value(2))
+				.andExpect(jsonPath("$.members[1].telegram").doesNotExist());
+
+		Team team = teamRepository.findById(teamId).orElseThrow();
+		assertThat(team.getUpdatedAt()).isAfter(staleUpdatedAt);
+		assertThat(team.getCreatedAt()).isBefore(team.getUpdatedAt());
+		assertThat(memberRepository.countByTeamId(teamId)).isEqualTo(2);
+		mockMvc.perform(teammate.owner().authorize(get("/api/teams/" + teamId)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.name").value("New name"))
+				.andExpect(jsonPath("$.purpose").value("New purpose"));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"", "   "})
+	void updateNormalizesBlankDescriptionToNull(String description) throws Exception {
+		TestProfile owner = activeProfile("Owner");
+		UUID teamId = createTeam(owner);
+		update(owner.owner(), teamId, new UpdateTeamRequest("Team", "Old", "Goal"))
+				.andExpect(status().isOk());
+
+		update(owner.owner(), teamId, new UpdateTeamRequest("Team", description, "Goal"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.description").doesNotExist());
+		assertThat(teamRepository.findById(teamId).orElseThrow().getDescription()).isNull();
+	}
+
+	@ParameterizedTest
+	@MethodSource("invalidUpdateRequests")
+	void updateValidatesRequestWithoutChangingTeam(UpdateTeamRequest request) throws Exception {
+		TestProfile owner = activeProfile("Owner");
+		UUID teamId = createTeam(owner);
+
+		update(owner.owner(), teamId, request).andExpect(status().isBadRequest());
+
+		Team team = teamRepository.findById(teamId).orElseThrow();
+		assertThat(team.getName()).isEqualTo("Team");
+		assertThat(team.getPurpose()).isEqualTo("Build project");
+	}
+
+	static Stream<UpdateTeamRequest> invalidUpdateRequests() {
+		return Stream.of(
+				new UpdateTeamRequest(null, null, "Goal"),
+				new UpdateTeamRequest(" \t\n ", null, "Goal"),
+				new UpdateTeamRequest("a".repeat(121), null, "Goal"),
+				new UpdateTeamRequest("Team", "a".repeat(2001), "Goal"),
+				new UpdateTeamRequest("Team", null, null),
+				new UpdateTeamRequest("Team", null, "   "),
+				new UpdateTeamRequest("Team", null, "a".repeat(2001))
+		);
+	}
+
+	@Test
+	void updateRejectsMalformedIdAndBody() throws Exception {
+		TestProfile owner = activeProfile("Owner");
+		UUID teamId = createTeam(owner);
+
+		update(owner.owner(), "invalid-id", new UpdateTeamRequest("Team", null, "Goal"))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(owner.owner().authorize(put("/api/teams/" + teamId))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{"))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void updateRequiresAuthentication() throws Exception {
+		TestProfile owner = activeProfile("Owner");
+		UUID teamId = createTeam(owner);
+
+		mockMvc.perform(put("/api/teams/" + teamId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(
+								new UpdateTeamRequest("Hacked", null, "Goal")
+						)))
+				.andExpect(status().isUnauthorized());
+
+		assertThat(teamRepository.findById(teamId).orElseThrow().getName()).isEqualTo("Team");
+	}
+
+	@Test
+	void onlyOwnerCanUpdateTeam() throws Exception {
+		TestProfile owner = activeProfile("Owner");
+		UUID teamId = createTeam(owner);
+		TestProfile teammate = activeProfile("Teammate");
+		addMember(teamId, teammate);
+		TestProfile outsider = activeProfile("Outsider");
+		AuthenticatedTestUser withoutProfile = AuthenticatedTestUser.register(
+				mockMvc, objectMapper
+		);
+		UpdateTeamRequest request = new UpdateTeamRequest("Hacked", null, "Goal");
+
+		update(teammate.owner(), teamId, request).andExpect(status().isForbidden());
+		update(outsider.owner(), teamId, request).andExpect(status().isForbidden());
+		update(withoutProfile, teamId, request).andExpect(status().isForbidden());
+		update(owner.owner(), UUID.randomUUID(), request).andExpect(status().isNotFound());
+
+		assertThat(teamRepository.findById(teamId).orElseThrow().getName()).isEqualTo("Team");
+	}
+
+	@Test
+	void archivedTeamCannotBeUpdated() throws Exception {
+		TestProfile owner = activeProfile("Owner");
+		UUID teamId = createTeam(owner);
+		mockMvc.perform(owner.owner().authorize(post("/api/teams/" + teamId + "/archive")))
+				.andExpect(status().isNoContent());
+
+		update(owner.owner(), teamId, new UpdateTeamRequest("New", null, "Goal"))
+				.andExpect(status().isConflict());
+
+		assertThat(teamRepository.findById(teamId).orElseThrow().getName()).isEqualTo("Team");
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = ProfileStatus.class, names = {"DRAFT", "HIDDEN", "DELETED"})
+	void inactiveOwnerProfileCannotUpdateTeam(ProfileStatus status) throws Exception {
+		TestProfile owner = activeProfile("Owner");
+		UUID teamId = createTeam(owner);
+		setProfileStatus(owner, status);
+
+		update(owner.owner(), teamId, new UpdateTeamRequest("New", null, "Goal"))
+				.andExpect(status().isConflict());
+
+		assertThat(teamRepository.findById(teamId).orElseThrow().getName()).isEqualTo("Team");
+	}
+
+	@Test
+	void sanctionedOwnerCannotUpdateTeam() throws Exception {
+		TestProfile owner = activeProfile("Owner");
+		UUID teamId = createTeam(owner);
+		sanction(owner);
+
+		update(owner.owner(), teamId, new UpdateTeamRequest("New", null, "Goal"))
+				.andExpect(status().isForbidden());
+
+		assertThat(teamRepository.findById(teamId).orElseThrow().getName()).isEqualTo("Team");
+	}
+
+	private ResultActions update(
+			AuthenticatedTestUser user, Object teamId, UpdateTeamRequest request
+	) throws Exception {
+		return mockMvc.perform(user.authorize(put("/api/teams/" + teamId))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(request)));
 	}
 
 	private TestProfile activeProfile(String name) throws Exception {
