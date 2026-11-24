@@ -1,8 +1,11 @@
 package ru.itmo.nemat.weezzy.team;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.itmo.nemat.weezzy.common.dto.PageResponse;
 import ru.itmo.nemat.weezzy.profile.Profile;
 import ru.itmo.nemat.weezzy.profile.ProfileService;
 import ru.itmo.nemat.weezzy.profile.ProfileStatus;
@@ -11,12 +14,14 @@ import ru.itmo.nemat.weezzy.profile.photo.ProfilePhotoService;
 import ru.itmo.nemat.weezzy.profile.photo.dto.ProfilePhotoResponse;
 import ru.itmo.nemat.weezzy.team.dto.CreateTeamRequest;
 import ru.itmo.nemat.weezzy.team.dto.TeamMemberResponse;
+import ru.itmo.nemat.weezzy.team.dto.TeamMembershipResponse;
 import ru.itmo.nemat.weezzy.team.dto.TeamResponse;
 import ru.itmo.nemat.weezzy.team.dto.UpdateTeamRequest;
 import ru.itmo.nemat.weezzy.team.invitation.TeamInvitationService;
 import ru.itmo.nemat.weezzy.team.member.TeamMember;
 import ru.itmo.nemat.weezzy.team.member.TeamMemberId;
 import ru.itmo.nemat.weezzy.team.member.TeamMemberRepository;
+import ru.itmo.nemat.weezzy.team.member.TeamMemberService;
 import ru.itmo.nemat.weezzy.team.member.TeamMemberVisibilityService;
 import ru.itmo.nemat.weezzy.team.position.TeamPositionService;
 import ru.itmo.nemat.weezzy.user.AccountAccessService;
@@ -38,6 +43,7 @@ public class TeamService {
 	private final AccountProfileLockService lockService;
 	private final TeamInvitationService invitationService;
 	private final TeamPositionService positionService;
+	private final TeamMemberService memberService;
 
 	@Transactional
 	public TeamResponse createForUser(UUID userId, CreateTeamRequest request) {
@@ -80,6 +86,26 @@ public class TeamService {
 			throw new TeamNotFoundException(teamId);
 		}
 		return toResponse(team, members);
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<TeamMembershipResponse> findOwnForUser(
+			UUID userId, TeamStatus status, Pageable pageable
+	) {
+		accountAccessService.ensureAccessAllowed(userId);
+		Page<TeamMember> memberships = memberRepository.findOwn(
+				profileService.findIdByUserId(userId), status, pageable
+		);
+		List<UUID> teamIds = memberships.stream()
+				.map(member -> member.getId().getTeamId())
+				.toList();
+		Map<UUID, Long> memberCounts = memberService.countByTeams(teamIds);
+		Map<UUID, Long> capacities = positionService.sumCapacityByTeams(teamIds);
+		return PageResponse.from(memberships.map(member -> TeamMembershipResponse.from(
+				member,
+				memberCounts.getOrDefault(member.getId().getTeamId(), 0L),
+				capacities.getOrDefault(member.getId().getTeamId(), 0L)
+		)));
 	}
 
 	@Transactional

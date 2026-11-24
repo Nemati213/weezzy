@@ -108,6 +108,14 @@ public class TeamPositionService {
 	}
 
 	@Transactional(readOnly = true)
+	public Map<UUID, Long> sumCapacityByTeams(Collection<UUID> teamIds) {
+		return teamIds.isEmpty() ? Map.of() : repository.sumCapacityByTeams(teamIds).stream()
+				.collect(java.util.stream.Collectors.toMap(
+						TeamCapacity::teamId, TeamCapacity::capacity
+				));
+	}
+
+	@Transactional(readOnly = true)
 	public List<TeamPositionResponse> toResponses(List<TeamPosition> positions) {
 		if (positions.isEmpty()) {
 			return List.of();

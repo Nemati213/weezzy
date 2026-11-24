@@ -1,7 +1,11 @@
 package ru.itmo.nemat.weezzy.team;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,9 +15,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.validation.annotation.Validated;
+import ru.itmo.nemat.weezzy.common.dto.PageResponse;
 import ru.itmo.nemat.weezzy.security.JwtAuthenticatedUser;
 import ru.itmo.nemat.weezzy.team.dto.CreateTeamRequest;
+import ru.itmo.nemat.weezzy.team.dto.TeamMembershipResponse;
 import ru.itmo.nemat.weezzy.team.dto.TeamResponse;
 import ru.itmo.nemat.weezzy.team.dto.UpdateTeamRequest;
 
@@ -23,6 +31,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/teams")
 @RequiredArgsConstructor
+@Validated
 public class TeamController {
 	private final TeamService service;
 
@@ -33,6 +42,18 @@ public class TeamController {
 	) {
 		TeamResponse team = service.createForUser(authenticatedUser.id(), request);
 		return ResponseEntity.created(URI.create("/api/teams/" + team.id())).body(team);
+	}
+
+	@GetMapping("/me")
+	public ResponseEntity<PageResponse<TeamMembershipResponse>> findOwnTeams(
+			@AuthenticationPrincipal JwtAuthenticatedUser user,
+			@RequestParam(required = false) TeamStatus status,
+			@RequestParam(defaultValue = "0") @Min(0) int page,
+			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
+	) {
+		return ResponseEntity.ok(service.findOwnForUser(user.id(), status, PageRequest.of(
+				page, size, Sort.by(Sort.Order.desc("joinedAt"), Sort.Order.asc("id.teamId"))
+		)));
 	}
 
 	@GetMapping("/{teamId}")

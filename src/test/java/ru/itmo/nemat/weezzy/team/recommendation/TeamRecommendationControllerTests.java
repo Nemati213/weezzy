@@ -27,6 +27,7 @@ import ru.itmo.nemat.weezzy.support.AuthenticatedTestUser.TestProfile;
 import ru.itmo.nemat.weezzy.support.TeamPositionTestData;
 import ru.itmo.nemat.weezzy.team.TeamService;
 import ru.itmo.nemat.weezzy.team.dto.CreateTeamRequest;
+import ru.itmo.nemat.weezzy.team.dto.UpdateTeamRequest;
 import ru.itmo.nemat.weezzy.team.recommendation.page.TeamRecommendationCursorCodec;
 import ru.itmo.nemat.weezzy.team.request.TeamRequestService;
 import ru.itmo.nemat.weezzy.team.request.dto.CreateRecruitmentRequest;
@@ -194,6 +195,28 @@ class TeamRecommendationControllerTests {
 		assertThat(Set.of(first.path("items").get(0).path("entryId").asText(),
 				second.path("items").get(0).path("entryId").asText(),
 				last.path("items").get(0).path("entryId").asText())).hasSize(3);
+	}
+
+	@Test
+	void editedTeamDataAppearsInExistingSessionWithoutChangingOrder() throws Exception {
+		var edited = fixture();
+		var other = fixture();
+		var first = json(create(viewer, body(UUID.randomUUID(), 2)).andExpect(status().isCreated()));
+		String session = first.path("sessionId").asText();
+		int editedIndex = first.path("items").get(0).path("team").path("id").asText()
+				.equals(edited.team().toString()) ? 0 : 1;
+		teams.updateForUser(UUID.fromString(edited.owner().owner().userId()), edited.team(),
+				new UpdateTeamRequest("Renamed team", "New description", "New purpose"));
+
+		var page = json(read(viewer, session, null).andExpect(status().isOk()));
+		assertThat(page.path("items").get(editedIndex).path("entryId"))
+				.isEqualTo(first.path("items").get(editedIndex).path("entryId"));
+		assertThat(page.path("items").get(editedIndex).path("team").path("name").asText())
+				.isEqualTo("Renamed team");
+		assertThat(page.path("items").get(editedIndex).path("team").path("purpose").asText())
+				.isEqualTo("New purpose");
+		assertThat(page.path("items").get(1 - editedIndex).path("team").path("id").asText())
+				.isEqualTo(other.team().toString());
 	}
 
 	@Test

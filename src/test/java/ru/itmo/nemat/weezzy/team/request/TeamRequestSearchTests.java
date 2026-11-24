@@ -24,6 +24,7 @@ import ru.itmo.nemat.weezzy.support.AuthenticatedTestUser;
 import ru.itmo.nemat.weezzy.support.AuthenticatedTestUser.TestProfile;
 import ru.itmo.nemat.weezzy.team.TeamService;
 import ru.itmo.nemat.weezzy.team.dto.CreateTeamRequest;
+import ru.itmo.nemat.weezzy.team.dto.UpdateTeamRequest;
 import ru.itmo.nemat.weezzy.team.invitation.TeamInvitationService;
 import ru.itmo.nemat.weezzy.team.position.TeamPositionService;
 import ru.itmo.nemat.weezzy.team.position.dto.CreateTeamPositionRequest;
@@ -120,6 +121,18 @@ class TeamRequestSearchTests {
 		search("  searchNEEDLE  ").andExpect(jsonPath("$.totalElements").value(1));
 		search("ПОИСК").andExpect(jsonPath("$.totalElements").value(1));
 		search("absent").andExpect(jsonPath("$.totalElements").value(0));
+	}
+
+	@Test
+	void editedTeamNameAndPurposeAreSearchableImmediately() throws Exception {
+		Fixture fixture = fixture();
+		teamService.updateForUser(userId(fixture.owner()), fixture.teamId(),
+				new UpdateTeamRequest("Renamed Needle", null, "Fresh Purpose"));
+
+		search("renamed needle").andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.content[0].id").value(fixture.requestId().toString()));
+		search("fresh purpose").andExpect(jsonPath("$.totalElements").value(1));
+		search("Build a project").andExpect(jsonPath("$.totalElements").value(0));
 	}
 
 	@Test

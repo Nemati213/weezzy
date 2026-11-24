@@ -1,9 +1,12 @@
 package ru.itmo.nemat.weezzy.team.member;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import ru.itmo.nemat.weezzy.team.TeamStatus;
 
 import java.util.Collection;
 import java.util.List;
@@ -16,6 +19,18 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, TeamMemb
 	@EntityGraph(attributePaths = {"profile", "profile.user", "position"})
 	List<TeamMember> findByTeamIdInOrderByTeamIdAscJoinedAtAscProfileIdAsc(
 			Collection<UUID> teamIds
+	);
+
+	@EntityGraph(attributePaths = {"team", "position"})
+	@Query("""
+			SELECT member FROM TeamMember member
+			WHERE member.profile.id = :profileId
+			  AND (:status IS NULL OR member.team.status = :status)
+			""")
+	Page<TeamMember> findOwn(
+			@Param("profileId") UUID profileId,
+			@Param("status") TeamStatus status,
+			Pageable pageable
 	);
 
 	long countByTeamId(UUID teamId);
