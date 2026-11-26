@@ -6,3 +6,4 @@ build
 out
 *.iml
 openapi.json
+mobile

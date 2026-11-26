@@ -1,0 +1,229 @@
+package ru.itmo.nemat.weezzy.designsystem
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun WeezzyScreen(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box(
+        modifier = modifier.fillMaxSize().safeDrawingPadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    horizontal = WeezzyTheme.spacing.lg,
+                    vertical = WeezzyTheme.spacing.xl,
+                ),
+            verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
+            content = content,
+        )
+    }
+}
+
+@Composable
+fun WeezzyHeader(title: String, subtitle: String? = null) {
+    Column(
+        modifier = Modifier.padding(bottom = WeezzyTheme.spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.sm),
+    ) {
+        Text(
+            text = title,
+            style = WeezzyTheme.typography.headlineMedium,
+            color = WeezzyTheme.colors.onBackground,
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = WeezzyTheme.typography.bodyLarge,
+                color = WeezzyTheme.colors.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+fun WeezzyPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled && !loading,
+        shape = WeezzyTheme.shapes.medium,
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = WeezzyTheme.colors.onPrimary,
+            )
+        } else {
+            Text(text)
+        }
+    }
+}
+
+@Composable
+fun WeezzyTextButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = modifier) {
+        Text(text, textAlign = TextAlign.Center)
+    }
+}
+
+enum class WeezzyFieldType { TEXT, EMAIL, PASSWORD, NEW_PASSWORD }
+
+@Composable
+fun WeezzyTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    type: WeezzyFieldType = WeezzyFieldType.TEXT,
+    error: String? = null,
+    supportingText: String? = null,
+    enabled: Boolean = true,
+    singleLine: Boolean = true,
+    imeAction: ImeAction = ImeAction.Next,
+    onImeAction: () -> Unit = {},
+) {
+    val isPassword = type == WeezzyFieldType.PASSWORD || type == WeezzyFieldType.NEW_PASSWORD
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    val autofillType = when (type) {
+        WeezzyFieldType.EMAIL -> ContentType.EmailAddress
+        WeezzyFieldType.PASSWORD -> ContentType.Password
+        WeezzyFieldType.NEW_PASSWORD -> ContentType.NewPassword
+        WeezzyFieldType.TEXT -> null
+    }
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (autofillType != null) {
+                    Modifier.semantics { contentType = autofillType }
+                } else {
+                    Modifier
+                }
+            ),
+        enabled = enabled,
+        singleLine = singleLine,
+        isError = error != null,
+        shape = WeezzyTheme.shapes.medium,
+        supportingText = (error ?: supportingText)?.let { text -> { Text(text) } },
+        visualTransformation = if (isPassword && !passwordVisible) {
+            PasswordVisualTransformation()
+        } else {
+            VisualTransformation.None
+        },
+        trailingIcon = if (isPassword) {
+            {
+                TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                    Text(if (passwordVisible) "Скрыть" else "Показать")
+                }
+            }
+        } else {
+            null
+        },
+        keyboardOptions = KeyboardOptions(
+            keyboardType = when (type) {
+                WeezzyFieldType.EMAIL -> KeyboardType.Email
+                WeezzyFieldType.PASSWORD, WeezzyFieldType.NEW_PASSWORD -> KeyboardType.Password
+                WeezzyFieldType.TEXT -> KeyboardType.Text
+            },
+            imeAction = imeAction,
+            autoCorrectEnabled = type == WeezzyFieldType.TEXT,
+        ),
+        keyboardActions = KeyboardActions(onAny = { onImeAction() }),
+    )
+}
+
+enum class WeezzyMessageKind { ERROR, INFO, SUCCESS }
+
+@Composable
+fun WeezzyMessage(
+    text: String,
+    kind: WeezzyMessageKind = WeezzyMessageKind.ERROR,
+    modifier: Modifier = Modifier,
+) {
+    val (container, content) = when (kind) {
+        WeezzyMessageKind.ERROR ->
+            WeezzyTheme.colors.errorContainer to WeezzyTheme.colors.onErrorContainer
+        WeezzyMessageKind.INFO ->
+            WeezzyTheme.colors.secondaryContainer to WeezzyTheme.colors.onSecondaryContainer
+        WeezzyMessageKind.SUCCESS ->
+            WeezzyTheme.colors.primaryContainer to WeezzyTheme.colors.onPrimaryContainer
+    }
+    Surface(
+        color = container,
+        contentColor = content,
+        shape = WeezzyTheme.shapes.medium,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = text,
+            style = WeezzyTheme.typography.bodyMedium,
+            modifier = Modifier.padding(WeezzyTheme.spacing.md),
+        )
+    }
+}
+
+@Composable
+fun WeezzyLoading(modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+    }
+}
