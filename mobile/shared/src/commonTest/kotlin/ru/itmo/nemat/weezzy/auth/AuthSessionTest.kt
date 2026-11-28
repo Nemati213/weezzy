@@ -13,6 +13,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
+import ru.itmo.nemat.weezzy.InMemoryTokenStorage
 import ru.itmo.nemat.weezzy.network.ApiConfig
 import ru.itmo.nemat.weezzy.network.AppError
 import ru.itmo.nemat.weezzy.network.createHttpClient
@@ -23,16 +24,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AuthSessionTest {
-
-    private class InMemoryTokenStorage(var stored: StoredSession? = null) : TokenStorage {
-        override suspend fun read() = stored
-        override suspend fun write(session: StoredSession) {
-            stored = session
-        }
-        override suspend fun clear() {
-            stored = null
-        }
-    }
 
     private class Backend {
         var validAccessToken = "a1"
