@@ -1,10 +1,14 @@
 package ru.itmo.nemat.weezzy.di
 
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpTimeout
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import ru.itmo.nemat.weezzy.auth.AuthApi
 import ru.itmo.nemat.weezzy.auth.AuthRepository
@@ -14,9 +18,19 @@ import ru.itmo.nemat.weezzy.auth.ui.LoginViewModel
 import ru.itmo.nemat.weezzy.auth.ui.RegisterViewModel
 import ru.itmo.nemat.weezzy.auth.ui.ResetPasswordViewModel
 import ru.itmo.nemat.weezzy.auth.ui.VerifyEmailViewModel
-import ru.itmo.nemat.weezzy.home.HomeViewModel
+import ru.itmo.nemat.weezzy.main.MainGateViewModel
 import ru.itmo.nemat.weezzy.network.ApiConfig
 import ru.itmo.nemat.weezzy.network.createHttpClient
+import ru.itmo.nemat.weezzy.onboarding.OnboardingViewModel
+import ru.itmo.nemat.weezzy.profile.ObjectUploader
+import ru.itmo.nemat.weezzy.profile.ProfileApi
+import ru.itmo.nemat.weezzy.profile.ProfileRepository
+import ru.itmo.nemat.weezzy.profile.ui.DetailsViewModel
+import ru.itmo.nemat.weezzy.profile.ui.MyProfileViewModel
+import ru.itmo.nemat.weezzy.profile.ui.PhotosViewModel
+import ru.itmo.nemat.weezzy.profile.ui.SignalsViewModel
+
+private val StorageClient = named("storage")
 
 fun initKoin(
     config: ApiConfig,
@@ -29,12 +43,14 @@ fun initKoin(
         platformModule,
         coreModule,
         authModule,
+        profileModule,
     )
 }
 
 private val coreModule = module {
     single { SessionManager(get()) }
     single { createHttpClient(get(), get(), get()) }
+    single(StorageClient) { createStorageClient(get()) }
 }
 
 private val authModule = module {
@@ -45,5 +61,24 @@ private val authModule = module {
     viewModelOf(::ForgotPasswordViewModel)
     viewModel { params -> VerifyEmailViewModel(params.get(), get()) }
     viewModel { params -> ResetPasswordViewModel(params.get(), get()) }
-    viewModel { params -> HomeViewModel(params.get(), get()) }
+}
+
+private val profileModule = module {
+    single { ProfileApi(get()) }
+    single { ObjectUploader(get(StorageClient)) }
+    single { ProfileRepository(get(), get()) }
+    viewModelOf(::MainGateViewModel)
+    viewModelOf(::OnboardingViewModel)
+    viewModelOf(::DetailsViewModel)
+    viewModelOf(::PhotosViewModel)
+    viewModelOf(::MyProfileViewModel)
+    viewModel { params -> SignalsViewModel(params.get(), get()) }
+}
+
+fun createStorageClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
+    expectSuccess = true
+    install(HttpTimeout) {
+        requestTimeoutMillis = 60_000
+        connectTimeoutMillis = 10_000
+    }
 }

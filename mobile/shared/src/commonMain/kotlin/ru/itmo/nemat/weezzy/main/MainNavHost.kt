@@ -1,0 +1,129 @@
+package ru.itmo.nemat.weezzy.main
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import org.koin.compose.viewmodel.koinViewModel
+import ru.itmo.nemat.weezzy.auth.AuthRepository
+import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
+import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
+import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
+import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
+import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
+import ru.itmo.nemat.weezzy.onboarding.OnboardingScreen
+import ru.itmo.nemat.weezzy.profile.ProfileErrors
+import ru.itmo.nemat.weezzy.profile.ProfileRepository
+import ru.itmo.nemat.weezzy.profile.ProfileStatus
+import ru.itmo.nemat.weezzy.profile.ui.EditSectionScreen
+import ru.itmo.nemat.weezzy.profile.ui.MyProfileScreen
+import ru.itmo.nemat.weezzy.profile.ui.ProfileSection
+
+@Serializable
+data object OnboardingRoute
+
+@Serializable
+data object MyProfileRoute
+
+@Serializable
+data class EditSectionRoute(val section: String)
+
+sealed interface MainGateState {
+    data object Loading : MainGateState
+    data class Failed(val message: String) : MainGateState
+    data class Ready(val onboardingRequired: Boolean) : MainGateState
+}
+
+class MainGateViewModel(
+    private val repository: ProfileRepository,
+    private val authRepository: AuthRepository,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow<MainGateState>(MainGateState.Loading)
+    val state: StateFlow<MainGateState> = _state.asStateFlow()
+
+    init {
+        load()
+    }
+
+    fun load() {
+        _state.value = MainGateState.Loading
+        viewModelScope.launch {
+            _state.value = repository.onboarding().fold(
+                onSuccess = { status ->
+                    val visible = status.profileStatus == ProfileStatus.ACTIVE ||
+                        status.profileStatus == ProfileStatus.HIDDEN
+                    MainGateState.Ready(onboardingRequired = !visible)
+                },
+                onFailure = { MainGateState.Failed(ProfileErrors.common(it)) },
+            )
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch { authRepository.logout() }
+    }
+}
+
+@Composable
+fun MainRoot(
+    userId: String,
+    viewModel: MainGateViewModel = koinViewModel(key = "main-gate-$userId"),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    when (val current = state) {
+        MainGateState.Loading -> WeezzyLoading()
+        is MainGateState.Failed -> WeezzyScreen {
+            WeezzyMessage(current.message)
+            WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::load)
+            WeezzyTextButton("Выйти из аккаунта", onClick = viewModel::logout)
+        }
+        is MainGateState.Ready -> MainNavHost(
+            onboardingRequired = current.onboardingRequired,
+            onLogout = viewModel::logout,
+        )
+    }
+}
+
+@Composable
+private fun MainNavHost(onboardingRequired: Boolean, onLogout: () -> Unit) {
+    val navController = rememberNavController()
+    val start: Any = if (onboardingRequired) OnboardingRoute else MyProfileRoute
+
+    NavHost(navController = navController, startDestination = start) {
+        composable<OnboardingRoute> {
+            OnboardingScreen(
+                onActivated = {
+                    navController.navigate(MyProfileRoute) {
+                        popUpTo<OnboardingRoute> { inclusive = true }
+                    }
+                },
+                onLogout = onLogout,
+            )
+        }
+        composable<MyProfileRoute> {
+            MyProfileScreen(
+                onEdit = { section -> navController.navigate(EditSectionRoute(section.name)) },
+                onContinueOnboarding = {
+                    navController.navigate(OnboardingRoute) {
+                        popUpTo<MyProfileRoute> { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable<EditSectionRoute> { entry ->
+            val section = ProfileSection.valueOf(entry.toRoute<EditSectionRoute>().section)
+            EditSectionScreen(section = section, onDone = { navController.popBackStack() })
+        }
+    }
+}

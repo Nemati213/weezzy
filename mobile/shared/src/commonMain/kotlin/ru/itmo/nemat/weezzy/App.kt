@@ -15,7 +15,7 @@ import ru.itmo.nemat.weezzy.auth.ui.AuthNavHost
 import ru.itmo.nemat.weezzy.auth.ui.LoginNotice
 import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
-import ru.itmo.nemat.weezzy.home.HomeRoute
+import ru.itmo.nemat.weezzy.main.MainRoot
 
 @Composable
 fun App() {
@@ -32,7 +32,7 @@ fun App() {
                     initialNotice = LoginNotice.SESSION_EXPIRED
                         .takeIf { current.reason == LogoutReason.EXPIRED },
                 )
-                is SessionState.LoggedIn -> HomeRoute(current.user)
+                is SessionState.LoggedIn -> MainRoot(current.user.id)
             }
         }
     }

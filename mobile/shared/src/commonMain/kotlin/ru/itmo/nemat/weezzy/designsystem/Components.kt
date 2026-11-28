@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,6 +19,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,10 +45,13 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun WeezzyScreen(
     modifier: Modifier = Modifier,
+    applyInsets: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
-        modifier = modifier.fillMaxSize().safeDrawingPadding(),
+        modifier = modifier
+            .fillMaxSize()
+            .then(if (applyInsets) Modifier.safeDrawingPadding() else Modifier),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -218,6 +225,79 @@ fun WeezzyMessage(
             style = WeezzyTheme.typography.bodyMedium,
             modifier = Modifier.padding(WeezzyTheme.spacing.md),
         )
+    }
+}
+
+@Composable
+fun WeezzySectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = WeezzyTheme.typography.titleMedium,
+        color = WeezzyTheme.colors.onBackground,
+        modifier = modifier.padding(top = WeezzyTheme.spacing.sm),
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WeezzyChipGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xs),
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun WeezzyChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        label = { Text(text) },
+        shape = WeezzyTheme.shapes.small,
+    )
+}
+
+@Composable
+fun WeezzyTag(text: String) {
+    Surface(
+        color = WeezzyTheme.colors.secondaryContainer,
+        contentColor = WeezzyTheme.colors.onSecondaryContainer,
+        shape = WeezzyTheme.shapes.small,
+    ) {
+        Text(
+            text = text,
+            style = WeezzyTheme.typography.labelLarge,
+            modifier = Modifier.padding(
+                horizontal = WeezzyTheme.spacing.md - WeezzyTheme.spacing.xs,
+                vertical = WeezzyTheme.spacing.xs + 2.dp,
+            ),
+        )
+    }
+}
+
+@Composable
+fun WeezzyOutlinedButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = WeezzyTheme.shapes.medium,
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
+    ) {
+        Text(text)
     }
 }
 
