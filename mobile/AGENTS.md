@@ -12,7 +12,9 @@
 
 Готово: каркас, дизайн-система с временной палитрой, auth (регистрация,
 подтверждение email, вход, восстановление пароля, выход, хранение и refresh
-токенов), главная-заглушка. Дальше — onboarding/профиль и основные разделы.
+токенов), онбординг из 6 шагов (о себе, фото, навыки, интересы, цели, активация)
+и экран своего профиля с редактированием разделов. Дальше — нижняя навигация,
+лента людей (recommendations/votes/matches), команды, обеды.
 
 ## 2. Стек
 
@@ -24,6 +26,15 @@
 Только мультиплатформенные библиотеки. Не использовать Retrofit, Hilt, Glide,
 Gson/Moshi. Версии — `gradle/libs.versions.toml`.
 
+Почему так: структура и связка версий взяты из официального JetBrains
+KMP-App-Template (AGP 9 требует разделения `androidApp` + KMP-библиотека `shared`).
+Ktor/kotlinx.serialization/Coil 3 — стандарт KMP. Koin выбран как самый простой
+DI в KMP (ошибки графа ловятся в рантайме — новые зависимости проверять запуском).
+JetBrains Navigation/ViewModel выбраны вместо Decompose/Voyager/MVI-фреймворков,
+чтобы не тянуть лишнюю архитектуру. Шифрование токенов своё (AES-GCM, ключ в
+Android Keystore), потому что `EncryptedSharedPreferences` устарела.
+Новую библиотеку добавлять только мультиплатформенную и с объяснением в отчёте.
+
 ## 3. Структура
 
 - Отдельная Gradle-сборка со своим `settings.gradle.kts` и wrapper; в корневую
@@ -32,8 +43,12 @@ Gson/Moshi. Версии — `gradle/libs.versions.toml`.
   Код пишется в `shared/src/commonMain`; platform-specific — только в
   `androidMain`/`androidApp` и только при необходимости.
 - `androidApp` — Android-приложение: `Application`, `Activity`, манифест, BuildConfig.
-- Пакет `ru.itmo.nemat.weezzy`, по доменам, как на backend: `auth`, `home`,
-  `network`, `designsystem`, `di`. UI фичи — подпакет `ui`.
+- Пакет `ru.itmo.nemat.weezzy`, по доменам, как на backend: `auth`, `profile`,
+  `onboarding`, `main`, `network`, `designsystem`, `di`. UI фичи — подпакет `ui`.
+- `main.MainRoot` после входа проверяет `/api/onboarding/me`: профиль не ACTIVE/HIDDEN →
+  мастер онбординга, иначе — свой профиль. ViewModel уровня входа ключуются userId.
+- Редакторы разделов (`DetailsEditor`, `PhotosEditor`, `SignalsEditor`) общие для
+  мастера и экрана редактирования; одноразовые события — флаг в state + `onXHandled()`.
 - Платформенные зависимости (HTTP-движок, `TokenStorage`) передаются в `initKoin`
   через platform module (`androidPlatformModule`).
 
@@ -48,6 +63,23 @@ UI и дизайн:
 - Тексты UI на русском. Ошибки backend переводятся в понятные сообщения
   (`AuthErrors`, `AppError.defaultMessage`), сырые английские message не показывать,
   кроме деталей санкций.
+
+Код и стиль:
+
+- Kotlin official code style (`kotlin.code.style=official`), отступ 4 пробела,
+  trailing comma в многострочных списках, строки до ~100 символов.
+- Без комментариев и KDoc без явной необходимости (как на backend).
+- Именование: `XApi`, `XRepository`, `XViewModel`, `XUiState`, `XScreen`/`XEditor`,
+  маршруты `XRoute`. DTO повторяют backend: `CreateXRequest`, `UpdateXRequest`,
+  `XResponse`, поля — как в JSON backend.
+- Один файл — одна фича: ViewModel, UiState и Composable экрана лежат вместе
+  (`LoginScreen.kt`); общие DTO домена — `XDtos.kt`, валидация — `XInput.kt`.
+- UiState — иммутабельный `data class`, обновление через `_state.update { it.copy() }`;
+  наружу только `StateFlow`. Composable получает данные и колбэки, не репозиторий.
+- Корутины только в `viewModelScope`; `CancellationException` не глотать
+  (`apiCall` и `toAppError` уже пробрасывают её).
+- Строки UI пока прямо в коде на русском; вынос в ресурсы — вместе с локализацией.
+- Не использовать `!!` и голый `Exception` для ожидаемых ошибок — `Result`/`AppError`.
 
 Архитектура экранов:
 
@@ -67,10 +99,37 @@ Auth и сеть:
   После login/logout вызывать `clearAuthTokens()`, чтобы сбросить кеш Ktor.
 - Публичные auth-пути перечислены в `AuthPaths` и отправляются без токена.
   `sendWithoutRequest` видит относительный путь до `defaultRequest`.
+- Фото: `uploads` → PUT по presigned URL отдельным `storage` HttpClient (без Bearer
+  и `defaultRequest`, иначе S3 отклонит запрос) → `confirm`. Перед загрузкой картинка
+  уменьшается до 1600 px и перекодируется в JPEG (EXIF/геометка не уходят);
+  выбор фото — `expect fun rememberImagePicker`, Android — системный Photo Picker.
+- Справочники skills/interests/goals загружаются целиком (страницы по 100) и
+  кешируются в `ProfileRepository`; поиск по ним локальный. Повторное добавление (409)
+  и удаление отсутствующего (404) считаются успехом. Удаление последнего пункта или
+  фото backend переводит профиль в DRAFT — экран профиля предлагает дозаполнить.
+- Telegram хранится как username без `@`/ссылки (`ProfileInput.normalizeTelegram`).
 - Подтверждение email и сброс пароля пока через вставку ссылки из письма;
   deep links — после появления домена (App Links).
 - DTO клиента совпадают с контрактом backend. Изменение API backend и клиента
   делать согласованно.
+
+Тесты:
+
+- `commonTest`, kotlin.test + `runTest`. Сеть — через `MockEngine`, подставленный в
+  настоящий `createHttpClient`/`createStorageClient`, чтобы проверять реальные
+  плагины (Auth, сериализация, ошибки). Хранилище токенов — `InMemoryTokenStorage`.
+- Для нового Api/Repository покрывать: happy path, тело/заголовки запроса,
+  ошибки backend (400/401/403/404/409) и сетевую ошибку; для валидации — границы
+  длин как в backend DTO.
+- Тесты ViewModel обязательны для каждого экрана с логикой: валидация без запроса,
+  успех, ошибки backend → текст для пользователя, защита от двойного нажатия,
+  одноразовые события (`onXHandled`), откаты оптимистичных изменений, таймеры.
+  Шаблон — `runViewModelTest` + `TestApp`/`MockBackend` из `TestSupport.kt`:
+  Main и MockEngine работают на одном тестовом диспетчере, поэтому
+  `advanceUntilIdle()`/`runCurrent()`/`advanceTimeBy()` детерминированы.
+  Примеры — `AuthViewModelsTest`, `ProfileViewModelsTest`.
+- Compose UI-тесты — после дизайн-прохода, на 3–4 ключевых сценария (вход,
+  онбординг, лайк). До этого экраны дополнительно проверяются на устройстве.
 
 ## 5. Сборка, запуск, тесты
 
@@ -82,13 +141,62 @@ cd mobile
 
 - Нужен Android SDK: `mobile/local.properties` с `sdk.dir` (не коммитится,
   писать без BOM).
-- Адрес API — Gradle-свойство `weezzy.apiBaseUrl`, по умолчанию
-  `http://10.0.2.2:8080` (localhost хоста из эмулятора). В PowerShell аргумент
-  брать в кавычки: `"-Pweezzy.apiBaseUrl=http://localhost:8081"`.
+- Адрес API — `weezzy.apiBaseUrl`: Gradle-свойство (`-P`), иначе строка в
+  `mobile/local.properties`, иначе `http://10.0.2.2:8080` (localhost хоста из эмулятора).
+  Локально на этой машине в `local.properties` стоит `http://localhost:8081`.
+  В PowerShell `-P` брать в кавычки: `"-Pweezzy.apiBaseUrl=http://localhost:8081"`.
 - Cleartext HTTP разрешён только в debug и только для `10.0.2.2`, `localhost`,
-  `127.0.0.1`. Телефон по USB: `adb reverse tcp:<port> tcp:<port>` и адрес `localhost`.
+  `127.0.0.1`. Телефон или эмулятор: `adb reverse tcp:<port> tcp:<port>` и адрес
+  `localhost`. Для фото дополнительно `adb reverse tcp:9000 tcp:9000`: presigned URL
+  MinIO указывают на `localhost:9000`, а подпись не позволяет подменить хост.
+  Правила reverse стираются при каждом переподключении USB (Samsung переподключается
+  сам) — держать запущенным `powershell -ExecutionPolicy Bypass -File
+  mobile\scripts\adb-reverse.ps1 -Watch`, он восстанавливает 8081 и 9000.
+- Локально skills и interests миграциями не засеяны (goals засеяны): без записей
+  в каталоге онбординг не завершить. Тестовый набор для локальной базы
+  (идемпотентно): `powershell -ExecutionPolicy Bypass -File scripts\local\seed-catalogs.ps1`.
 - Локально письма не отправляются: ссылка подтверждения/сброса печатается
   в консоль `bootRun` (`Local verification email to … link=…`).
 - Если 8080 занят, backend запускается с `"--args=--server.port=8081"`.
 - При изменениях сети/auth запускать `:shared:testAndroidHostTest`; перед отчётом —
   `:androidApp:assembleDebug`.
+
+## 6. Roadmap клиента
+
+Работать по одному этапу, в конце этапа — сборка, `:shared:testAndroidHostTest`,
+проверка на устройстве и отчёт. Перед этапом читать контроллеры/DTO backend
+и `docs/`, клиентские DTO держать совпадающими с ними.
+
+Готово:
+
+1. Каркас KMP, дизайн-система (временная), auth, хранение/refresh токенов.
+2. Онбординг (6 шагов) и свой профиль с редактированием разделов.
+   Проверено на реальном устройстве (Samsung, 2026-12-05): регистрация,
+   подтверждение email, вход, онбординг с загрузкой фото, активация.
+
+Дальше по порядку:
+
+3. Нижняя навигация основной части: Люди, Команды, Обеды, Профиль
+   (+ бейдж уведомлений). Онбординг остаётся отдельным потоком до активации.
+4. Лента людей: `/api/recommendations`, карточка с фото/навыками/целями,
+   LIKE/PASS через `/api/votes/{targetProfileId}`, экран матча.
+5. Матчи и чужой профиль: список `/api/matches`, Telegram после матча,
+   удаление матча, блок (`/api/blocks`) и жалоба (`/api/reports`).
+6. Уведомления: `/api/notifications/me`, прочитать/прочитать все.
+7. Команды: мои команды (`/api/teams/me`), рекомендации команд
+   (сессии/курсоры/показы — `docs/team-recommendations.md`), поиск объявлений,
+   отклик на позицию, приглашения и отклики, создание команды/позиций/объявлений.
+8. Экспресс-обеды: заявка на слот/локацию, статус подбора, продление,
+   группа и чат (`/api/lunch/**`).
+9. Аккаунт: удаление аккаунта, выход со всех устройств, скрытие профиля (HIDDEN).
+
+Отложено:
+
+- Дизайн-проход: реальная палитра, типографика, иконки, анимации — после этапов
+  3–5, правки только в `designsystem`.
+- Мелкие UX-правки по фидбеку с устройства — копить списком и делать пачкой.
+- Push (FCM) — нужен backend-канал доставки; до этого — опрос уведомлений.
+- Deep links для писем (App Links) — после появления домена.
+- iOS-таргет — нужен Mac.
+- Перед первым релизом обновить предрелизные версии из шаблона
+  (`androidx-lifecycle 2.11.0-beta01`, `compose-material3 1.11.0-alpha07`) до стабильных.
