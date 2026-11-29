@@ -1,11 +1,21 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
 }
 
+val localApiBaseUrl = providers
+    .fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+    .asText
+    .map { text ->
+        Properties().apply { load(text.reader()) }.getProperty("weezzy.apiBaseUrl").orEmpty()
+    }
+    .filter { it.isNotBlank() }
+
 val apiBaseUrl = providers.gradleProperty("weezzy.apiBaseUrl")
+    .orElse(localApiBaseUrl)
     .orElse("http://10.0.2.2:8080")
 
 dependencies {
