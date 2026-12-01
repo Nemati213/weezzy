@@ -238,10 +238,59 @@ class NotificationControllerTests {
 	}
 
 	@Test
+	void unreadCountIncludesOnlyCurrentUsersUnreadNotifications() throws Exception {
+		AuthenticatedTestUser currentUser = registerUser();
+		AuthenticatedTestUser otherUser = registerUser();
+
+		mockMvc.perform(currentUser.authorize(get(ENDPOINT + "/unread-count")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.count").value(0));
+
+		Notification read = createNotification(
+				currentUser,
+				NotificationType.NEW_MATCH,
+				Map.of("matchedProfileId", UUID.randomUUID().toString())
+		);
+		createNotification(
+				currentUser,
+				NotificationType.REPORT_DECISION,
+				Map.of("reportId", UUID.randomUUID().toString())
+		);
+		createNotification(
+				currentUser,
+				NotificationType.NEW_MATCH,
+				Map.of("matchedProfileId", UUID.randomUUID().toString())
+		);
+		createNotification(
+				otherUser,
+				NotificationType.ADMIN_SANCTION,
+				Map.of("sanctionId", UUID.randomUUID().toString())
+		);
+		mockMvc.perform(currentUser.authorize(patch(ENDPOINT + "/" + read.getId() + "/read")))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(currentUser.authorize(get(ENDPOINT + "/unread-count")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.count").value(2));
+
+		mockMvc.perform(currentUser.authorize(patch(ENDPOINT + "/read-all")))
+				.andExpect(status().isNoContent());
+
+		mockMvc.perform(currentUser.authorize(get(ENDPOINT + "/unread-count")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.count").value(0));
+		mockMvc.perform(otherUser.authorize(get(ENDPOINT + "/unread-count")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.count").value(1));
+	}
+
+	@Test
 	void notificationEndpointsRequireAuthentication() throws Exception {
 		UUID notificationId = UUID.randomUUID();
 
 		mockMvc.perform(get(ENDPOINT)).andExpect(status().isUnauthorized());
+		mockMvc.perform(get(ENDPOINT + "/unread-count"))
+				.andExpect(status().isUnauthorized());
 		mockMvc.perform(patch(ENDPOINT + "/" + notificationId + "/read"))
 				.andExpect(status().isUnauthorized());
 		mockMvc.perform(patch(ENDPOINT + "/read-all"))

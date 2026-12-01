@@ -73,6 +73,12 @@ public class NotificationService {
 		);
 	}
 
+	@Transactional(readOnly = true)
+	public long countUnread(UUID userId) {
+		userService.findById(userId);
+		return repository.countByRecipientUserIdAndReadAtIsNull(userId);
+	}
+
 	@Transactional
 	public Notification markAsRead(UUID userId, UUID notificationId) {
 		userService.findById(userId);

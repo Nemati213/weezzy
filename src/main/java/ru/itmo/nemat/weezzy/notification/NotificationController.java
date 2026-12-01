@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.nemat.weezzy.common.dto.CursorPageResponse;
 import ru.itmo.nemat.weezzy.notification.dto.NotificationResponse;
+import ru.itmo.nemat.weezzy.notification.dto.UnreadNotificationCountResponse;
 import ru.itmo.nemat.weezzy.security.JwtAuthenticatedUser;
 
 import java.util.UUID;
@@ -35,6 +36,15 @@ public class NotificationController {
 				authenticatedUser.id(),
 				cursor,
 				limit
+		));
+	}
+
+	@GetMapping("/unread-count")
+	public ResponseEntity<UnreadNotificationCountResponse> countUnread(
+			@AuthenticationPrincipal JwtAuthenticatedUser authenticatedUser
+	) {
+		return ResponseEntity.ok(new UnreadNotificationCountResponse(
+				notificationService.countUnread(authenticatedUser.id())
 		));
 	}
 

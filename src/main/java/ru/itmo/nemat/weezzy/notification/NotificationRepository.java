@@ -50,6 +50,8 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
 
 	Optional<Notification> findByIdAndRecipientUserId(UUID id, UUID recipientUserId);
 
+	long countByRecipientUserIdAndReadAtIsNull(UUID recipientUserId);
+
 	@Modifying
 	@Query("""
 			UPDATE Notification notification
