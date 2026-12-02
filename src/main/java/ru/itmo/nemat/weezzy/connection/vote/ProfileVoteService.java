@@ -91,6 +91,18 @@ public class ProfileVoteService {
 		return savedVote;
 	}
 
+	@Transactional
+	public VoteResponse voteWithResult(
+			UUID sourceProfileId,
+			UUID targetProfileId,
+			ProfileVoteAction action
+	) {
+		ProfileVote vote = vote(sourceProfileId, targetProfileId, action);
+		boolean matched = action == ProfileVoteAction.LIKE
+				&& matchService.hasMatch(sourceProfileId, targetProfileId);
+		return VoteResponse.withMatch(vote, matched);
+	}
+
 	@Transactional(readOnly = true)
 	public List<ProfileVote> findBySourceProfileId(UUID sourceProfileId) {
 		profileService.findById(sourceProfileId);

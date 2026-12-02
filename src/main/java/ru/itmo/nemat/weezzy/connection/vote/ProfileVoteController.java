@@ -37,7 +37,11 @@ public class ProfileVoteController {
 			@Valid @RequestBody CreateVoteRequest request
 	) {
 		UUID sourceProfileId = currentProfileId(authenticatedUser);
-		return ResponseEntity.ok(VoteResponse.from(service.vote(sourceProfileId, targetProfileId, request.action())));
+		return ResponseEntity.ok(service.voteWithResult(
+				sourceProfileId,
+				targetProfileId,
+				request.action()
+		));
 	}
 
 	@GetMapping

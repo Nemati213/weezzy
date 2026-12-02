@@ -62,7 +62,13 @@ class ProfileVoteControllerTests {
 				.andExpect(jsonPath("$.targetProfileId").value(target.id()))
 				.andExpect(jsonPath("$.action").value("LIKE"))
 				.andExpect(jsonPath("$.createdAt").isNotEmpty())
-				.andExpect(jsonPath("$.updatedAt").isNotEmpty());
+				.andExpect(jsonPath("$.updatedAt").isNotEmpty())
+				.andExpect(jsonPath("$.matched").value(false));
+
+		mockMvc.perform(source.owner().authorize(get("/api/votes")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].action").value("LIKE"))
+				.andExpect(jsonPath("$.content[0].matched").doesNotExist());
 	}
 
 	@Test
@@ -102,7 +108,8 @@ class ProfileVoteControllerTests {
 
 		performVote(first, second.id(), "PASS")
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.action").value("PASS"));
+				.andExpect(jsonPath("$.action").value("PASS"))
+				.andExpect(jsonPath("$.matched").value(false));
 
 		mockMvc.perform(first.owner().authorize(get("/api/matches")))
 				.andExpect(status().isOk())
@@ -171,12 +178,19 @@ class ProfileVoteControllerTests {
 		TestProfile first = createProfile("Vote Match First");
 		TestProfile second = createProfile("Vote Match Second");
 
-		performVote(first, second.id(), "LIKE").andExpect(status().isOk());
+		performVote(first, second.id(), "LIKE")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.matched").value(false));
 		mockMvc.perform(first.owner().authorize(get("/api/matches")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content").isEmpty());
 
-		performVote(second, first.id(), "LIKE").andExpect(status().isOk());
+		performVote(second, first.id(), "LIKE")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.matched").value(true));
+		performVote(first, second.id(), "LIKE")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.matched").value(true));
 
 		mockMvc.perform(first.owner().authorize(get("/api/matches")))
 				.andExpect(status().isOk())
