@@ -19,8 +19,11 @@ import ru.itmo.nemat.weezzy.auth.ui.RegisterViewModel
 import ru.itmo.nemat.weezzy.auth.ui.ResetPasswordViewModel
 import ru.itmo.nemat.weezzy.auth.ui.VerifyEmailViewModel
 import ru.itmo.nemat.weezzy.main.MainGateViewModel
+import ru.itmo.nemat.weezzy.main.MainTabsViewModel
 import ru.itmo.nemat.weezzy.network.ApiConfig
 import ru.itmo.nemat.weezzy.network.createHttpClient
+import ru.itmo.nemat.weezzy.notification.NotificationApi
+import ru.itmo.nemat.weezzy.notification.NotificationRepository
 import ru.itmo.nemat.weezzy.onboarding.OnboardingViewModel
 import ru.itmo.nemat.weezzy.profile.ObjectUploader
 import ru.itmo.nemat.weezzy.profile.ProfileApi
@@ -44,6 +47,7 @@ fun initKoin(
         coreModule,
         authModule,
         profileModule,
+        notificationModule,
     )
 }
 
@@ -73,6 +77,12 @@ private val profileModule = module {
     viewModelOf(::PhotosViewModel)
     viewModelOf(::MyProfileViewModel)
     viewModel { params -> SignalsViewModel(params.get(), get()) }
+}
+
+private val notificationModule = module {
+    single { NotificationApi(get()) }
+    single { NotificationRepository(get()) }
+    viewModelOf(::MainTabsViewModel)
 }
 
 fun createStorageClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {

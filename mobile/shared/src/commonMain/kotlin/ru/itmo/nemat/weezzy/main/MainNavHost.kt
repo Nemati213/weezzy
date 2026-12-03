@@ -7,6 +7,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,9 @@ import ru.itmo.nemat.weezzy.profile.ui.ProfileSection
 
 @Serializable
 data object OnboardingRoute
+
+@Serializable
+data object HomeGraph
 
 @Serializable
 data object MyProfileRoute
@@ -89,6 +93,7 @@ fun MainRoot(
             WeezzyTextButton("Выйти из аккаунта", onClick = viewModel::logout)
         }
         is MainGateState.Ready -> MainNavHost(
+            userId = userId,
             onboardingRequired = current.onboardingRequired,
             onLogout = viewModel::logout,
         )
@@ -96,34 +101,58 @@ fun MainRoot(
 }
 
 @Composable
-private fun MainNavHost(onboardingRequired: Boolean, onLogout: () -> Unit) {
+private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: () -> Unit) {
     val navController = rememberNavController()
-    val start: Any = if (onboardingRequired) OnboardingRoute else MyProfileRoute
+    val start: Any = if (onboardingRequired) OnboardingRoute else HomeGraph
 
-    NavHost(navController = navController, startDestination = start) {
-        composable<OnboardingRoute> {
-            OnboardingScreen(
-                onActivated = {
-                    navController.navigate(MyProfileRoute) {
-                        popUpTo<OnboardingRoute> { inclusive = true }
-                    }
-                },
-                onLogout = onLogout,
-            )
-        }
-        composable<MyProfileRoute> {
-            MyProfileScreen(
-                onEdit = { section -> navController.navigate(EditSectionRoute(section.name)) },
-                onContinueOnboarding = {
-                    navController.navigate(OnboardingRoute) {
-                        popUpTo<MyProfileRoute> { inclusive = true }
-                    }
-                },
-            )
-        }
-        composable<EditSectionRoute> { entry ->
-            val section = ProfileSection.valueOf(entry.toRoute<EditSectionRoute>().section)
-            EditSectionScreen(section = section, onDone = { navController.popBackStack() })
+    MainTabsScaffold(userId = userId, navController = navController) { modifier ->
+        NavHost(navController = navController, startDestination = start, modifier = modifier) {
+            composable<OnboardingRoute> {
+                OnboardingScreen(
+                    onActivated = {
+                        navController.navigate(HomeGraph) {
+                            popUpTo<OnboardingRoute> { inclusive = true }
+                        }
+                    },
+                    onLogout = onLogout,
+                )
+            }
+            navigation<HomeGraph>(startDestination = PeopleRoute) {
+                composable<PeopleRoute> {
+                    ComingSoonScreen(
+                        title = "Люди",
+                        description = "Скоро здесь появятся рекомендации людей для общения и команд",
+                    )
+                }
+                composable<TeamsRoute> {
+                    ComingSoonScreen(
+                        title = "Команды",
+                        description = "Скоро здесь будут ваши команды, подбор и объявления о наборе",
+                    )
+                }
+                composable<LunchRoute> {
+                    ComingSoonScreen(
+                        title = "Обеды",
+                        description = "Скоро здесь можно будет найти компанию на экспресс-обед",
+                    )
+                }
+                composable<MyProfileRoute> {
+                    MyProfileScreen(
+                        onEdit = { section ->
+                            navController.navigate(EditSectionRoute(section.name))
+                        },
+                        onContinueOnboarding = {
+                            navController.navigate(OnboardingRoute) {
+                                popUpTo<HomeGraph> { inclusive = true }
+                            }
+                        },
+                    )
+                }
+                composable<EditSectionRoute> { entry ->
+                    val section = ProfileSection.valueOf(entry.toRoute<EditSectionRoute>().section)
+                    EditSectionScreen(section = section, onDone = { navController.popBackStack() })
+                }
+            }
         }
     }
 }

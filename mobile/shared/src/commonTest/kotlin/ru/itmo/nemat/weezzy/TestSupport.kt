@@ -26,6 +26,8 @@ import ru.itmo.nemat.weezzy.auth.TokenStorage
 import ru.itmo.nemat.weezzy.di.createStorageClient
 import ru.itmo.nemat.weezzy.network.ApiConfig
 import ru.itmo.nemat.weezzy.network.createHttpClient
+import ru.itmo.nemat.weezzy.notification.NotificationApi
+import ru.itmo.nemat.weezzy.notification.NotificationRepository
 import ru.itmo.nemat.weezzy.profile.ObjectUploader
 import ru.itmo.nemat.weezzy.profile.ProfileApi
 import ru.itmo.nemat.weezzy.profile.ProfileRepository
@@ -113,6 +115,7 @@ class TestApp(val backend: MockBackend = MockBackend(), loggedIn: Boolean = true
         ProfileApi(client),
         ObjectUploader(createStorageClient(backend.engine)),
     )
+    val notificationRepository = NotificationRepository(NotificationApi(client))
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
