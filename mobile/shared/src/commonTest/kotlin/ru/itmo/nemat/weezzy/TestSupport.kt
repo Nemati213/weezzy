@@ -23,6 +23,8 @@ import ru.itmo.nemat.weezzy.auth.AuthUserResponse
 import ru.itmo.nemat.weezzy.auth.SessionManager
 import ru.itmo.nemat.weezzy.auth.StoredSession
 import ru.itmo.nemat.weezzy.auth.TokenStorage
+import ru.itmo.nemat.weezzy.connection.ConnectionApi
+import ru.itmo.nemat.weezzy.connection.ConnectionRepository
 import ru.itmo.nemat.weezzy.di.createStorageClient
 import ru.itmo.nemat.weezzy.network.ApiConfig
 import ru.itmo.nemat.weezzy.network.createHttpClient
@@ -31,6 +33,8 @@ import ru.itmo.nemat.weezzy.notification.NotificationRepository
 import ru.itmo.nemat.weezzy.profile.ObjectUploader
 import ru.itmo.nemat.weezzy.profile.ProfileApi
 import ru.itmo.nemat.weezzy.profile.ProfileRepository
+import ru.itmo.nemat.weezzy.recommendation.RecommendationApi
+import ru.itmo.nemat.weezzy.recommendation.RecommendationRepository
 
 class InMemoryTokenStorage(var stored: StoredSession? = null) : TokenStorage {
     override suspend fun read() = stored
@@ -116,6 +120,8 @@ class TestApp(val backend: MockBackend = MockBackend(), loggedIn: Boolean = true
         ObjectUploader(createStorageClient(backend.engine)),
     )
     val notificationRepository = NotificationRepository(NotificationApi(client))
+    val recommendationRepository = RecommendationRepository(RecommendationApi(client))
+    val connectionRepository = ConnectionRepository(ConnectionApi(client))
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

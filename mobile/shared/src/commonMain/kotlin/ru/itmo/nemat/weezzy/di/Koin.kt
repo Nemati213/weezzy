@@ -18,6 +18,8 @@ import ru.itmo.nemat.weezzy.auth.ui.LoginViewModel
 import ru.itmo.nemat.weezzy.auth.ui.RegisterViewModel
 import ru.itmo.nemat.weezzy.auth.ui.ResetPasswordViewModel
 import ru.itmo.nemat.weezzy.auth.ui.VerifyEmailViewModel
+import ru.itmo.nemat.weezzy.connection.ConnectionApi
+import ru.itmo.nemat.weezzy.connection.ConnectionRepository
 import ru.itmo.nemat.weezzy.main.MainGateViewModel
 import ru.itmo.nemat.weezzy.main.MainTabsViewModel
 import ru.itmo.nemat.weezzy.network.ApiConfig
@@ -32,6 +34,9 @@ import ru.itmo.nemat.weezzy.profile.ui.DetailsViewModel
 import ru.itmo.nemat.weezzy.profile.ui.MyProfileViewModel
 import ru.itmo.nemat.weezzy.profile.ui.PhotosViewModel
 import ru.itmo.nemat.weezzy.profile.ui.SignalsViewModel
+import ru.itmo.nemat.weezzy.recommendation.RecommendationApi
+import ru.itmo.nemat.weezzy.recommendation.RecommendationRepository
+import ru.itmo.nemat.weezzy.recommendation.ui.PeopleFeedViewModel
 
 private val StorageClient = named("storage")
 
@@ -48,6 +53,7 @@ fun initKoin(
         authModule,
         profileModule,
         notificationModule,
+        peopleModule,
     )
 }
 
@@ -83,6 +89,14 @@ private val notificationModule = module {
     single { NotificationApi(get()) }
     single { NotificationRepository(get()) }
     viewModelOf(::MainTabsViewModel)
+}
+
+private val peopleModule = module {
+    single { RecommendationApi(get()) }
+    single { RecommendationRepository(get()) }
+    single { ConnectionApi(get()) }
+    single { ConnectionRepository(get()) }
+    viewModelOf(::PeopleFeedViewModel)
 }
 
 fun createStorageClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {

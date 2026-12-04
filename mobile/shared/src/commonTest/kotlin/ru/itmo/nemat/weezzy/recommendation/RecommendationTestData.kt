@@ -1,0 +1,20 @@
+package ru.itmo.nemat.weezzy.recommendation
+
+fun recommendationJson(id: String, name: String = "Person $id", skills: List<String> = emptyList()) =
+    """{"profile":{"id":"$id","displayName":"$name","bio":"bio","faculty":"ФИТиП",""" +
+        """"course":2,"status":"ACTIVE","deleted":false,"userId":"u-$id","photos":[""" +
+        """{"id":"ph-$id","downloadUrl":"http://storage.test/$id.jpg","contentType":"image/jpeg",""" +
+        """"sizeBytes":10,"position":0,"avatar":true}]},"score":5,""" +
+        """"matchedSkills":[${skills.joinToString(",") { "\"$it\"" }}],"matchedInterests":[],""" +
+        """"matchedGoals":["Найти команду"],""" +
+        """"reason":{"scoreBreakdown":{"skills":3,"interests":0,"goals":2},""" +
+        """"matchedCounts":{"skills":1,"interests":0,"goals":1}}}"""
+
+fun recommendationPage(ids: List<String>, nextCursor: String? = null) =
+    """{"content":[${ids.joinToString(",") { recommendationJson(it) }}],""" +
+        """"nextCursor":${nextCursor?.let { "\"$it\"" } ?: "null"}}"""
+
+fun voteJson(target: String, action: String = "LIKE", matched: Boolean = false) =
+    """{"sourceProfileId":"me","targetProfileId":"$target","action":"$action",""" +
+        """"createdAt":"2026-12-06T12:00:00","updatedAt":"2026-12-06T12:00:00",""" +
+        """"targetDeleted":false,"matched":$matched}"""

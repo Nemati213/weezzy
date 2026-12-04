@@ -29,6 +29,7 @@ import ru.itmo.nemat.weezzy.profile.ProfileStatus
 import ru.itmo.nemat.weezzy.profile.ui.EditSectionScreen
 import ru.itmo.nemat.weezzy.profile.ui.MyProfileScreen
 import ru.itmo.nemat.weezzy.profile.ui.ProfileSection
+import ru.itmo.nemat.weezzy.recommendation.ui.PeopleFeedScreen
 
 @Serializable
 data object OnboardingRoute
@@ -118,12 +119,7 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
                 )
             }
             navigation<HomeGraph>(startDestination = PeopleRoute) {
-                composable<PeopleRoute> {
-                    ComingSoonScreen(
-                        title = "Люди",
-                        description = "Скоро здесь появятся рекомендации людей для общения и команд",
-                    )
-                }
+                composable<PeopleRoute> { PeopleFeedScreen() }
                 composable<TeamsRoute> {
                     ComingSoonScreen(
                         title = "Команды",
