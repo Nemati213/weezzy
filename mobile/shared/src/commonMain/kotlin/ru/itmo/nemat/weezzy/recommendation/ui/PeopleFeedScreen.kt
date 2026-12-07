@@ -3,24 +3,19 @@ package ru.itmo.nemat.weezzy.recommendation.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,10 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -44,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,7 +51,6 @@ import ru.itmo.nemat.weezzy.connection.ConnectionRepository
 import ru.itmo.nemat.weezzy.connection.ProfileVoteAction
 import ru.itmo.nemat.weezzy.connection.ui.MatchScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyChipGroup
-import ru.itmo.nemat.weezzy.designsystem.WeezzyHeader
 import ru.itmo.nemat.weezzy.designsystem.WeezzyIcons
 import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
@@ -69,13 +59,14 @@ import ru.itmo.nemat.weezzy.designsystem.WeezzyOutlinedButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyRoundButtonKind
 import ru.itmo.nemat.weezzy.designsystem.WeezzyRoundIconButton
-import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzySectionTitle
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTag
+import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
 import ru.itmo.nemat.weezzy.profile.ProfileErrors
-import ru.itmo.nemat.weezzy.profile.ProfilePhotoResponse
 import ru.itmo.nemat.weezzy.profile.ProfileResponse
+import ru.itmo.nemat.weezzy.profile.studyLine
+import ru.itmo.nemat.weezzy.profile.ui.ProfilePhotoGallery
 import ru.itmo.nemat.weezzy.recommendation.ProfileRecommendationResponse
 import ru.itmo.nemat.weezzy.recommendation.RecommendationRepository
 
@@ -221,42 +212,87 @@ class PeopleFeedViewModel(
 }
 
 @Composable
-fun PeopleFeedScreen(viewModel: PeopleFeedViewModel = koinViewModel()) {
+fun PeopleFeedScreen(
+    onOpenMatches: () -> Unit,
+    onOpenProfile: (String) -> Unit,
+    viewModel: PeopleFeedViewModel = koinViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     val match = state.match
     if (match != null) {
-        MatchScreen(profile = match, onContinue = viewModel::onMatchHandled)
+        MatchScreen(
+            profile = match,
+            onOpenProfile = {
+                viewModel.onMatchHandled()
+                onOpenProfile(match.id)
+            },
+            onContinue = viewModel::onMatchHandled,
+        )
         return
     }
 
-    val card = state.current
-    when {
-        card != null -> key(card.profile.id) {
-            FeedCard(
-                card = card,
-                notice = state.notice,
-                voting = state.voting,
-                onLike = viewModel::like,
-                onPass = viewModel::pass,
-                onSkip = viewModel::skip,
-            )
+    Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+        FeedTopBar(onOpenMatches)
+        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            val card = state.current
+            when {
+                card != null -> key(card.profile.id) {
+                    FeedCard(
+                        card = card,
+                        notice = state.notice,
+                        voting = state.voting,
+                        onLike = viewModel::like,
+                        onPass = viewModel::pass,
+                        onSkip = viewModel::skip,
+                    )
+                }
+                state.loading || state.loadingMore -> WeezzyLoading()
+                state.error != null -> FeedMessage {
+                    WeezzyMessage(state.error.orEmpty())
+                    WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::retry)
+                }
+                else -> FeedMessage {
+                    Text("Пока это все", style = WeezzyTheme.typography.titleLarge)
+                    Text(
+                        "Новые люди появятся позже, а тех, кого вы пропустили без ответа, " +
+                            "мы покажем снова через несколько дней",
+                        style = WeezzyTheme.typography.bodyLarge,
+                        color = WeezzyTheme.colors.onSurfaceVariant,
+                    )
+                    state.notice?.let { NoticeMessage(it) }
+                    WeezzyOutlinedButton(text = "Обновить", onClick = viewModel::refresh)
+                }
+            }
         }
-        state.loading || state.loadingMore -> WeezzyLoading()
-        state.error != null -> WeezzyScreen {
-            WeezzyHeader(title = "Люди")
-            WeezzyMessage(state.error.orEmpty())
-            WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::retry)
-        }
-        else -> WeezzyScreen {
-            WeezzyHeader(
-                title = "Пока это все",
-                subtitle = "Новые люди появятся позже, а тех, кого вы пропустили без ответа, " +
-                    "мы покажем снова через несколько дней",
-            )
-            state.notice?.let { NoticeMessage(it) }
-            WeezzyOutlinedButton(text = "Обновить", onClick = viewModel::refresh)
-        }
+    }
+}
+
+@Composable
+private fun FeedTopBar(onOpenMatches: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = WeezzyTheme.spacing.lg, end = WeezzyTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text("Люди", style = WeezzyTheme.typography.titleLarge)
+        WeezzyTextButton("Матчи", onClick = onOpenMatches)
+    }
+}
+
+@Composable
+private fun FeedMessage(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .widthIn(max = 480.dp)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = WeezzyTheme.spacing.lg, vertical = WeezzyTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
+    ) {
+        content()
     }
 }
 
@@ -278,7 +314,7 @@ private fun FeedCard(
     }
 
     Box(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(modifier = Modifier.widthIn(max = 480.dp).fillMaxSize()) {
@@ -325,8 +361,19 @@ private fun FeedCard(
                 verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
             ) {
                 notice?.let { NoticeMessage(it) }
-                PhotoGallery(profile)
-                WeezzyHeader(title = profile.displayName, subtitle = profile.studyLine())
+                ProfilePhotoGallery(profile)
+                Text(
+                    profile.displayName,
+                    style = WeezzyTheme.typography.headlineMedium,
+                    color = WeezzyTheme.colors.onBackground,
+                )
+                profile.studyLine().takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it,
+                        style = WeezzyTheme.typography.bodyMedium,
+                        color = WeezzyTheme.colors.onSurfaceVariant,
+                    )
+                }
                 profile.bio?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = WeezzyTheme.typography.bodyLarge)
                 }
@@ -377,64 +424,6 @@ private fun NoticeMessage(notice: FeedNotice) {
 }
 
 @Composable
-private fun PhotoGallery(profile: ProfileResponse) {
-    val photos = profile.photos.sortedWith(
-        compareByDescending<ProfilePhotoResponse> { it.avatar }.thenBy { it.position }
-    )
-    var index by remember { mutableIntStateOf(0) }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(4f / 5f)
-            .clip(WeezzyTheme.shapes.large)
-            .background(WeezzyTheme.colors.surfaceContainerHigh)
-            .pointerInput(photos.size) {
-                detectTapGestures { tap ->
-                    index = if (tap.x < size.width / 2) {
-                        (index - 1).coerceAtLeast(0)
-                    } else {
-                        (index + 1).coerceAtMost((photos.size - 1).coerceAtLeast(0))
-                    }
-                }
-            },
-    ) {
-        photos.getOrNull(index)?.let { photo ->
-            AsyncImage(
-                model = photo.downloadUrl,
-                contentDescription = "Фото ${index + 1} из ${photos.size}",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        if (photos.size > 1) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .padding(WeezzyTheme.spacing.sm),
-                horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xs),
-            ) {
-                repeat(photos.size) { position ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(WeezzyTheme.spacing.xs)
-                            .clip(CircleShape)
-                            .background(
-                                if (position == index) {
-                                    WeezzyTheme.colors.primary
-                                } else {
-                                    WeezzyTheme.colors.surfaceContainer
-                                }
-                            ),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun CommonSignals(title: String, names: List<String>) {
     if (names.isEmpty()) return
     WeezzySectionTitle(title)
@@ -442,12 +431,6 @@ private fun CommonSignals(title: String, names: List<String>) {
         names.forEach { WeezzyTag(it) }
     }
 }
-
-fun ProfileResponse.studyLine(): String = listOfNotNull(
-    course?.let { "$it курс" },
-    faculty,
-    studyProgram,
-).joinToString(" · ")
 
 private const val SWIPE_DISTANCE_FRACTION = 0.3f
 private const val SWIPE_VELOCITY = 2000f

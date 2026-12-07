@@ -101,3 +101,13 @@ enum class SignalKind(val catalogPath: String, val profilePath: String) {
     INTERESTS("api/interests", "api/profiles/me/interests"),
     GOALS("api/goals", "api/profiles/me/goals"),
 }
+
+fun ProfileResponse.orderedPhotos(): List<ProfilePhotoResponse> = photos.sortedWith(
+    compareByDescending<ProfilePhotoResponse> { it.avatar }.thenBy { it.position }
+)
+
+fun ProfileResponse.studyLine(): String = listOfNotNull(
+    course?.let { "$it курс" },
+    faculty,
+    studyProgram,
+).joinToString(" · ")

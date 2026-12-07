@@ -40,6 +40,9 @@ class ProfileRepository(
         }
     }
 
+    suspend fun profile(profileId: String): Result<ProfileResponse> =
+        apiCall { api.profile(profileId) }
+
     suspend fun saveDetails(details: ProfileDetails, profileExists: Boolean): Result<ProfileResponse> =
         apiCall {
             if (profileExists) {

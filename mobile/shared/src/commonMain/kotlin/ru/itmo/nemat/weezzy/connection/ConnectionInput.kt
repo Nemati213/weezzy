@@ -13,5 +13,14 @@ object ConnectionErrors {
         else -> AppError.Unexpected(error).defaultMessage()
     }
 
+    fun profileAction(error: Throwable): String = when {
+        error is AppError.Http && error.status == 404 -> PROFILE_UNAVAILABLE
+        error is AppError.Http && error.status == 409 -> PROFILE_DELETED
+        error is AppError -> error.defaultMessage()
+        else -> AppError.Unexpected(error).defaultMessage()
+    }
+
     const val TARGET_UNAVAILABLE = "Этот профиль больше недоступен — показываем следующий"
+    const val PROFILE_UNAVAILABLE = "Профиль недоступен"
+    const val PROFILE_DELETED = "Пользователь удалил профиль"
 }

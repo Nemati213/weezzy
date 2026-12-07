@@ -31,6 +31,8 @@ object ProfileInput {
         }
     }
 
+    fun telegramUrl(username: String): String = "https://t.me/${normalizeTelegram(username)}"
+
     fun requiredTextError(value: String, max: Int, emptyMessage: String): String? = when {
         value.isBlank() -> emptyMessage
         value.trim().length > max -> "Не больше $max символов"

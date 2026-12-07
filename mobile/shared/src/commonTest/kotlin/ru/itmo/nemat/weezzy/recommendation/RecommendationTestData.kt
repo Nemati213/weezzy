@@ -18,3 +18,14 @@ fun voteJson(target: String, action: String = "LIKE", matched: Boolean = false) 
     """{"sourceProfileId":"me","targetProfileId":"$target","action":"$action",""" +
         """"createdAt":"2026-12-06T12:00:00","updatedAt":"2026-12-06T12:00:00",""" +
         """"targetDeleted":false,"matched":$matched}"""
+
+fun profileJson(id: String, name: String = "Person $id", telegram: String? = null, deleted: Boolean = false) =
+    """{"id":"$id","displayName":"$name","bio":"bio","faculty":"ФИТиП","course":2,""" +
+        """"status":"${if (deleted) "DELETED" else "ACTIVE"}","deleted":$deleted,""" +
+        (telegram?.let { """"telegram":"$it",""" } ?: "") +
+        """"photos":[]}"""
+
+fun matchPage(ids: List<String>, nextCursor: String? = null) =
+    """{"content":[${ids.joinToString(",") {
+        """{"matchedProfile":${profileJson(it, telegram = "tg_$it")},"createdAt":"2026-12-06T12:00:00"}"""
+    }}],"nextCursor":${nextCursor?.let { "\"$it\"" } ?: "null"}}"""

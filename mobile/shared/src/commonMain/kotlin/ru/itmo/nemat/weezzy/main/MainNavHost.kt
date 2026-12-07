@@ -17,11 +17,13 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
 import ru.itmo.nemat.weezzy.auth.AuthRepository
+import ru.itmo.nemat.weezzy.connection.ui.MatchesScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
+import ru.itmo.nemat.weezzy.moderation.ui.ReportScreen
 import ru.itmo.nemat.weezzy.onboarding.OnboardingScreen
 import ru.itmo.nemat.weezzy.profile.ProfileErrors
 import ru.itmo.nemat.weezzy.profile.ProfileRepository
@@ -29,6 +31,7 @@ import ru.itmo.nemat.weezzy.profile.ProfileStatus
 import ru.itmo.nemat.weezzy.profile.ui.EditSectionScreen
 import ru.itmo.nemat.weezzy.profile.ui.MyProfileScreen
 import ru.itmo.nemat.weezzy.profile.ui.ProfileSection
+import ru.itmo.nemat.weezzy.profile.ui.UserProfileScreen
 import ru.itmo.nemat.weezzy.recommendation.ui.PeopleFeedScreen
 
 @Serializable
@@ -42,6 +45,15 @@ data object MyProfileRoute
 
 @Serializable
 data class EditSectionRoute(val section: String)
+
+@Serializable
+data object MatchesRoute
+
+@Serializable
+data class UserProfileRoute(val profileId: String, val matched: Boolean = false)
+
+@Serializable
+data class ReportRoute(val profileId: String, val displayName: String)
 
 sealed interface MainGateState {
     data object Loading : MainGateState
@@ -119,7 +131,38 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
                 )
             }
             navigation<HomeGraph>(startDestination = PeopleRoute) {
-                composable<PeopleRoute> { PeopleFeedScreen() }
+                composable<PeopleRoute> {
+                    PeopleFeedScreen(
+                        onOpenMatches = { navController.navigate(MatchesRoute) },
+                        onOpenProfile = { id -> navController.navigate(UserProfileRoute(id, matched = true)) },
+                    )
+                }
+                composable<MatchesRoute> {
+                    MatchesScreen(
+                        onOpenProfile = { id -> navController.navigate(UserProfileRoute(id, matched = true)) },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable<UserProfileRoute> { entry ->
+                    val route = entry.toRoute<UserProfileRoute>()
+                    UserProfileScreen(
+                        profileId = route.profileId,
+                        matched = route.matched,
+                        onReport = { profile ->
+                            navController.navigate(ReportRoute(profile.id, profile.displayName))
+                        },
+                        onClosed = { navController.popBackStack() },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable<ReportRoute> { entry ->
+                    val route = entry.toRoute<ReportRoute>()
+                    ReportScreen(
+                        profileId = route.profileId,
+                        displayName = route.displayName,
+                        onDone = { navController.popBackStack() },
+                    )
+                }
                 composable<TeamsRoute> {
                     ComingSoonScreen(
                         title = "Команды",

@@ -20,8 +20,12 @@ import ru.itmo.nemat.weezzy.auth.ui.ResetPasswordViewModel
 import ru.itmo.nemat.weezzy.auth.ui.VerifyEmailViewModel
 import ru.itmo.nemat.weezzy.connection.ConnectionApi
 import ru.itmo.nemat.weezzy.connection.ConnectionRepository
+import ru.itmo.nemat.weezzy.connection.ui.MatchesViewModel
 import ru.itmo.nemat.weezzy.main.MainGateViewModel
 import ru.itmo.nemat.weezzy.main.MainTabsViewModel
+import ru.itmo.nemat.weezzy.moderation.ReportApi
+import ru.itmo.nemat.weezzy.moderation.ReportRepository
+import ru.itmo.nemat.weezzy.moderation.ui.ReportViewModel
 import ru.itmo.nemat.weezzy.network.ApiConfig
 import ru.itmo.nemat.weezzy.network.createHttpClient
 import ru.itmo.nemat.weezzy.notification.NotificationApi
@@ -34,6 +38,7 @@ import ru.itmo.nemat.weezzy.profile.ui.DetailsViewModel
 import ru.itmo.nemat.weezzy.profile.ui.MyProfileViewModel
 import ru.itmo.nemat.weezzy.profile.ui.PhotosViewModel
 import ru.itmo.nemat.weezzy.profile.ui.SignalsViewModel
+import ru.itmo.nemat.weezzy.profile.ui.UserProfileViewModel
 import ru.itmo.nemat.weezzy.recommendation.RecommendationApi
 import ru.itmo.nemat.weezzy.recommendation.RecommendationRepository
 import ru.itmo.nemat.weezzy.recommendation.ui.PeopleFeedViewModel
@@ -54,6 +59,7 @@ fun initKoin(
         profileModule,
         notificationModule,
         peopleModule,
+        moderationModule,
     )
 }
 
@@ -97,6 +103,16 @@ private val peopleModule = module {
     single { ConnectionApi(get()) }
     single { ConnectionRepository(get()) }
     viewModelOf(::PeopleFeedViewModel)
+    viewModelOf(::MatchesViewModel)
+    viewModel { (profileId: String, matched: Boolean) ->
+        UserProfileViewModel(profileId, matched, get(), get())
+    }
+}
+
+private val moderationModule = module {
+    single { ReportApi(get()) }
+    single { ReportRepository(get()) }
+    viewModel { params -> ReportViewModel(params.get(), get()) }
 }
 
 fun createStorageClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
