@@ -318,17 +318,11 @@ private fun FeedCard(
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(modifier = Modifier.widthIn(max = 480.dp).fillMaxSize()) {
-            Column(
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
-                    .graphicsLayer {
-                        val progress = offsetX.value / widthPx
-                        translationX = offsetX.value
-                        rotationZ = progress * SWIPE_ROTATION_DEGREES
-                        alpha = 1f - min(abs(progress), 1f) * 0.5f
-                    }
                     .draggable(
                         state = dragState,
                         orientation = Orientation.Horizontal,
@@ -352,34 +346,45 @@ private fun FeedCard(
                                 true
                             },
                         )
-                    }
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        horizontal = WeezzyTheme.spacing.lg,
-                        vertical = WeezzyTheme.spacing.md,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
+                    },
             ) {
-                notice?.let { NoticeMessage(it) }
-                ProfilePhotoGallery(profile)
-                Text(
-                    profile.displayName,
-                    style = WeezzyTheme.typography.headlineMedium,
-                    color = WeezzyTheme.colors.onBackground,
-                )
-                profile.studyLine().takeIf { it.isNotBlank() }?.let {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val progress = offsetX.value / widthPx
+                            translationX = offsetX.value
+                            rotationZ = progress * SWIPE_ROTATION_DEGREES
+                            alpha = 1f - min(abs(progress), 1f) * 0.5f
+                        }
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            horizontal = WeezzyTheme.spacing.lg,
+                            vertical = WeezzyTheme.spacing.md,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
+                ) {
+                    notice?.let { NoticeMessage(it) }
+                    ProfilePhotoGallery(profile)
                     Text(
-                        it,
-                        style = WeezzyTheme.typography.bodyMedium,
-                        color = WeezzyTheme.colors.onSurfaceVariant,
+                        profile.displayName,
+                        style = WeezzyTheme.typography.headlineMedium,
+                        color = WeezzyTheme.colors.onBackground,
                     )
+                    profile.studyLine().takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            it,
+                            style = WeezzyTheme.typography.bodyMedium,
+                            color = WeezzyTheme.colors.onSurfaceVariant,
+                        )
+                    }
+                    profile.bio?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = WeezzyTheme.typography.bodyLarge)
+                    }
+                    CommonSignals("Общие навыки", card.matchedSkills)
+                    CommonSignals("Общие интересы", card.matchedInterests)
+                    CommonSignals("Общие цели", card.matchedGoals)
                 }
-                profile.bio?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = WeezzyTheme.typography.bodyLarge)
-                }
-                CommonSignals("Общие навыки", card.matchedSkills)
-                CommonSignals("Общие интересы", card.matchedInterests)
-                CommonSignals("Общие цели", card.matchedGoals)
             }
             Column(
                 modifier = Modifier.fillMaxWidth().padding(
