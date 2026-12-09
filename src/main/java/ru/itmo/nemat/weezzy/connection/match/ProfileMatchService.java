@@ -140,16 +140,18 @@ public class ProfileMatchService {
 	}
 
 	@Transactional
-	public void deleteIfExists(UUID firstProfileId, UUID secondProfileId) {
+	public boolean deleteIfExists(UUID firstProfileId, UUID secondProfileId) {
 		if (firstProfileId.equals(secondProfileId)) {
-			return;
+			return false;
 		}
 
 		pairLockService.lock(firstProfileId, secondProfileId);
 		ProfileMatchId matchId = normalizedId(firstProfileId, secondProfileId);
-		if (repository.existsById(matchId)) {
-			repository.deleteById(matchId);
+		if (!repository.existsById(matchId)) {
+			return false;
 		}
+		repository.deleteById(matchId);
+		return true;
 	}
 
 	@Transactional

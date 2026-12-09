@@ -12,12 +12,24 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
+import ru.itmo.nemat.weezzy.connection.event.ProfileInteractionEvent;
+import ru.itmo.nemat.weezzy.connection.event.ProfileInteractionEventRepository;
+import ru.itmo.nemat.weezzy.connection.event.ProfileInteractionEventType;
 import ru.itmo.nemat.weezzy.support.AuthenticatedTestUser;
 import ru.itmo.nemat.weezzy.support.AuthenticatedTestUser.TestProfile;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -43,6 +55,9 @@ class ProfileVoteControllerTests {
 
 	@Autowired
 	private ObjectMapper objectMapper;
+
+	@Autowired
+	private ProfileInteractionEventRepository interactionEventRepository;
 
 	@DynamicPropertySource
 	static void postgresProperties(DynamicPropertyRegistry registry) {
@@ -171,6 +186,8 @@ class ProfileVoteControllerTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(voteJson("LIKE")))
 				.andExpect(status().isUnauthorized());
+		mockMvc.perform(delete("/api/votes/00000000-0000-0000-0000-000000000000"))
+				.andExpect(status().isUnauthorized());
 	}
 
 	@Test
@@ -226,6 +243,165 @@ class ProfileVoteControllerTests {
 		mockMvc.perform(first.owner().authorize(get("/api/matches")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content.length()").value(1));
+	}
+
+	@Test
+	void removeVoteDeletesOnlyCurrentUsersVote() throws Exception {
+		TestProfile source = createProfile("Remove Vote Source");
+		TestProfile target = createProfile("Remove Vote Target");
+		TestProfile other = createProfile("Remove Vote Other");
+		performVote(source, target.id(), "LIKE").andExpect(status().isOk());
+		performVote(source, other.id(), "PASS").andExpect(status().isOk());
+
+		removeVote(source, target.id()).andExpect(status().isNoContent());
+
+		mockMvc.perform(source.owner().authorize(get("/api/votes")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.content[0].targetProfileId").value(other.id()))
+				.andExpect(jsonPath("$.content[0].action").value("PASS"));
+	}
+
+	@Test
+	void removeVoteIsIdempotent() throws Exception {
+		TestProfile source = createProfile("Remove Vote Repeat Source");
+		TestProfile target = createProfile("Remove Vote Repeat Target");
+
+		removeVote(source, target.id()).andExpect(status().isNoContent());
+		performVote(source, target.id(), "PASS").andExpect(status().isOk());
+		removeVote(source, target.id()).andExpect(status().isNoContent());
+		removeVote(source, target.id()).andExpect(status().isNoContent());
+
+		mockMvc.perform(source.owner().authorize(get("/api/votes")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content").isEmpty());
+	}
+
+	@Test
+	void removeVoteDeletesMatchKeepsReciprocalVoteAndRecordsUnmatch() throws Exception {
+		TestProfile first = createProfile("Remove Vote Match First");
+		TestProfile second = createProfile("Remove Vote Match Second");
+		performVote(first, second.id(), "LIKE").andExpect(status().isOk());
+		performVote(second, first.id(), "LIKE")
+				.andExpect(jsonPath("$.matched").value(true));
+
+		removeVote(first, second.id()).andExpect(status().isNoContent());
+
+		mockMvc.perform(first.owner().authorize(get("/api/matches")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content").isEmpty());
+		mockMvc.perform(second.owner().authorize(get("/api/matches")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content").isEmpty());
+		mockMvc.perform(second.owner().authorize(get("/api/votes")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].targetProfileId").value(first.id()))
+				.andExpect(jsonPath("$.content[0].action").value("LIKE"));
+		assertThat(interactionEventRepository
+				.findAllBySourceProfileIdOrderByOccurredAtAscIdAsc(UUID.fromString(first.id()))
+				.stream()
+				.map(ProfileInteractionEvent::getEventType))
+				.containsExactly(
+						ProfileInteractionEventType.LIKE,
+						ProfileInteractionEventType.UNMATCH
+				);
+
+		performVote(first, second.id(), "LIKE")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.matched").value(true));
+	}
+
+	@Test
+	void removeVoteWithoutMatchDoesNotRecordUnmatch() throws Exception {
+		TestProfile source = createProfile("Remove Vote No Match Source");
+		TestProfile target = createProfile("Remove Vote No Match Target");
+		performVote(source, target.id(), "LIKE").andExpect(status().isOk());
+
+		removeVote(source, target.id()).andExpect(status().isNoContent());
+
+		assertThat(interactionEventRepository
+				.findAllBySourceProfileIdOrderByOccurredAtAscIdAsc(UUID.fromString(source.id()))
+				.stream()
+				.map(ProfileInteractionEvent::getEventType))
+				.containsExactly(ProfileInteractionEventType.LIKE);
+	}
+
+	@Test
+	void removeVoteIsAllowedWhenTargetBlockedCurrentUser() throws Exception {
+		TestProfile source = createProfile("Remove Vote Blocked Source");
+		TestProfile target = createProfile("Remove Vote Blocked Target");
+		performVote(source, target.id(), "LIKE").andExpect(status().isOk());
+		mockMvc.perform(target.owner().authorize(post("/api/blocks/" + source.id())))
+				.andExpect(status().is2xxSuccessful());
+
+		removeVote(source, target.id()).andExpect(status().isNoContent());
+
+		mockMvc.perform(source.owner().authorize(get("/api/votes")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content").isEmpty());
+	}
+
+	@Test
+	void concurrentRemoveAndReciprocalLikeLeaveNoMatch() throws Exception {
+		for (int attempt = 0; attempt < 5; attempt++) {
+			TestProfile first = createProfile("Remove Vote Race First " + attempt);
+			TestProfile second = createProfile("Remove Vote Race Second " + attempt);
+			performVote(first, second.id(), "LIKE").andExpect(status().isOk());
+
+			CountDownLatch start = new CountDownLatch(1);
+			ExecutorService executor = Executors.newFixedThreadPool(2);
+			try {
+				Future<?> remove = executor.submit(() -> {
+					start.await();
+					removeVote(first, second.id()).andExpect(status().isNoContent());
+					return null;
+				});
+				Future<?> like = executor.submit(() -> {
+					start.await();
+					performVote(second, first.id(), "LIKE").andExpect(status().isOk());
+					return null;
+				});
+				start.countDown();
+				remove.get(30, TimeUnit.SECONDS);
+				like.get(30, TimeUnit.SECONDS);
+			} finally {
+				executor.shutdownNow();
+			}
+
+			mockMvc.perform(first.owner().authorize(get("/api/matches")))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.content").isEmpty());
+			mockMvc.perform(second.owner().authorize(get("/api/matches")))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.content").isEmpty());
+			mockMvc.perform(first.owner().authorize(get("/api/votes")))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.content").isEmpty());
+		}
+	}
+
+	@Test
+	void removeVoteRejectsSelfAndMissingProfiles() throws Exception {
+		TestProfile profile = createProfile("Remove Vote Invalid Source");
+		AuthenticatedTestUser withoutProfile =
+				AuthenticatedTestUser.register(mockMvc, objectMapper);
+
+		removeVote(profile, profile.id())
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message")
+						.value(containsString("Profile cannot vote for itself")));
+		removeVote(profile, "00000000-0000-0000-0000-000000000000")
+				.andExpect(status().isNotFound());
+		mockMvc.perform(withoutProfile.authorize(delete("/api/votes/" + profile.id())))
+				.andExpect(status().isNotFound());
+		removeVote(profile, "not-a-uuid").andExpect(status().isBadRequest());
+	}
+
+	private org.springframework.test.web.servlet.ResultActions removeVote(
+			TestProfile source,
+			String targetProfileId
+	) throws Exception {
+		return mockMvc.perform(source.owner().authorize(delete("/api/votes/" + targetProfileId)));
 	}
 
 	private TestProfile createProfile(String displayName) throws Exception {

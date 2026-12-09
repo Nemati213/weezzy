@@ -8,9 +8,11 @@ import ru.itmo.nemat.weezzy.common.dto.CursorPageResponse;
 import ru.itmo.nemat.weezzy.notification.dto.NotificationResponse;
 import ru.itmo.nemat.weezzy.user.UserService;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -19,6 +21,8 @@ public class NotificationService {
 	private final NotificationRepository repository;
 	private final UserService userService;
 	private final NotificationCursorCodec cursorCodec;
+	private final NotificationProperties properties;
+	private final Clock clock;
 
 	@Transactional
 	public Notification createIfAbsent(
@@ -36,6 +40,44 @@ public class NotificationService {
 				recipientUserId,
 				type,
 				payload,
+				sourceEventId
+		));
+	}
+
+	@Transactional
+	public Optional<Notification> createPairNotificationIfAbsent(
+			UUID recipientUserId,
+			NotificationType type,
+			UUID pairProfileId,
+			UUID sourceEventId
+	) {
+		String payloadKey = pairPayloadKey(type);
+		userService.findById(recipientUserId);
+		repository.lockPair("%s:%s:%s".formatted(recipientUserId, type, pairProfileId));
+
+		Optional<Notification> existing = repository.findByRecipientUserIdAndSourceEventId(
+				recipientUserId,
+				sourceEventId
+		);
+		if (existing.isPresent()) {
+			return existing;
+		}
+
+		LocalDateTime threshold = LocalDateTime.now(clock)
+				.minus(properties.pairDedupWindow());
+		if (repository.existsPairNotificationSince(
+				recipientUserId,
+				type.name(),
+				pairProfileId.toString(),
+				threshold
+		)) {
+			return Optional.empty();
+		}
+
+		return Optional.of(create(
+				recipientUserId,
+				type,
+				Map.<String, Object>of(payloadKey, pairProfileId),
 				sourceEventId
 		));
 	}
@@ -112,6 +154,16 @@ public class NotificationService {
 		notification.setPayload(payload);
 		notification.setSourceEventId(sourceEventId);
 		return repository.save(notification);
+	}
+
+	private static String pairPayloadKey(NotificationType type) {
+		return switch (type) {
+			case NEW_LIKE -> "sourceProfileId";
+			case NEW_MATCH -> "matchedProfileId";
+			default -> throw new IllegalArgumentException(
+					"Notification type is not deduplicated by profile pair: " + type
+			);
+		};
 	}
 
 	private NotificationCursor toCursor(Notification notification) {

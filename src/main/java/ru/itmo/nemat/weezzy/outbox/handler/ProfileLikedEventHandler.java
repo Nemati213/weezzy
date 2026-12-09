@@ -9,8 +9,6 @@ import ru.itmo.nemat.weezzy.outbox.OutboxEvent;
 import ru.itmo.nemat.weezzy.outbox.OutboxEventType;
 import ru.itmo.nemat.weezzy.outbox.payload.ProfileLikedPayload;
 
-import java.util.Map;
-
 @Component
 @RequiredArgsConstructor
 public class ProfileLikedEventHandler implements OutboxEventHandler {
@@ -37,10 +35,10 @@ public class ProfileLikedEventHandler implements OutboxEventHandler {
 			return;
 		}
 
-		notificationService.createIfAbsent(
+		notificationService.createPairNotificationIfAbsent(
 				payload.recipientUserId(),
 				NotificationType.NEW_LIKE,
-				Map.of("sourceProfileId", payload.sourceProfileId()),
+				payload.sourceProfileId(),
 				event.getId()
 		);
 	}

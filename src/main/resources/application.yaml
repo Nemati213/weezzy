@@ -48,6 +48,8 @@ app:
       interest: 2
       goal: 5
     impression-cooldown: 7d
+  notification:
+    pair-dedup-window: ${NOTIFICATION_PAIR_DEDUP_WINDOW:15d}
   team-recommendation:
     cleanup:
       enabled: ${TEAM_RECOMMENDATION_CLEANUP_ENABLED:true}

@@ -9,7 +9,6 @@ import ru.itmo.nemat.weezzy.outbox.OutboxEvent;
 import ru.itmo.nemat.weezzy.outbox.OutboxEventType;
 import ru.itmo.nemat.weezzy.outbox.payload.MatchCreatedPayload;
 
-import java.util.Map;
 import java.util.UUID;
 
 @Component
@@ -38,16 +37,15 @@ public class MatchCreatedEventHandler implements OutboxEventHandler {
 			return;
 		}
 
-		createNotification(
-				payload.secondUserId(),
-				payload.firstProfileId(),
-				event.getId()
-		);
-		createNotification(
-				payload.firstUserId(),
-				payload.secondProfileId(),
-				event.getId()
-		);
+		boolean secondUserFirst =
+				payload.secondUserId().compareTo(payload.firstUserId()) < 0;
+		if (secondUserFirst) {
+			createNotification(payload.secondUserId(), payload.firstProfileId(), event.getId());
+			createNotification(payload.firstUserId(), payload.secondProfileId(), event.getId());
+		} else {
+			createNotification(payload.firstUserId(), payload.secondProfileId(), event.getId());
+			createNotification(payload.secondUserId(), payload.firstProfileId(), event.getId());
+		}
 	}
 
 	private void createNotification(
@@ -55,10 +53,10 @@ public class MatchCreatedEventHandler implements OutboxEventHandler {
 			UUID matchedProfileId,
 			UUID eventId
 	) {
-		notificationService.createIfAbsent(
+		notificationService.createPairNotificationIfAbsent(
 				recipientUserId,
 				NotificationType.NEW_MATCH,
-				Map.of("matchedProfileId", matchedProfileId),
+				matchedProfileId,
 				eventId
 		);
 	}

@@ -92,6 +92,26 @@ public class ProfileVoteService {
 	}
 
 	@Transactional
+	public void removeVote(UUID sourceProfileId, UUID targetProfileId) {
+		if (sourceProfileId.equals(targetProfileId)) {
+			throw new SelfVoteException(sourceProfileId);
+		}
+
+		pairLockService.lock(sourceProfileId, targetProfileId);
+		repository.findBySourceProfileIdAndTargetProfileId(sourceProfileId, targetProfileId)
+				.ifPresent(vote -> {
+					repository.delete(vote);
+					if (matchService.deleteIfExists(sourceProfileId, targetProfileId)) {
+						interactionEventService.record(
+								sourceProfileId,
+								targetProfileId,
+								ProfileInteractionEventType.UNMATCH
+						);
+					}
+				});
+	}
+
+	@Transactional
 	public VoteResponse voteWithResult(
 			UUID sourceProfileId,
 			UUID targetProfileId,
