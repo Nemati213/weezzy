@@ -14,6 +14,7 @@ import ru.itmo.nemat.weezzy.profile.interest.ProfileInterestRepository;
 import ru.itmo.nemat.weezzy.profile.photo.ProfilePhotoService;
 import ru.itmo.nemat.weezzy.profile.skill.ProfileSkillRepository;
 import ru.itmo.nemat.weezzy.recommendation.impression.ProfileRecommendationImpressionRepository;
+import ru.itmo.nemat.weezzy.recommendation.session.ProfileRecommendationSessionRepository;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -29,6 +30,7 @@ public class ProfileDeletionService {
 	private final ProfileGoalRepository profileGoalRepository;
 	private final ProfilePhotoService profilePhotoService;
 	private final ProfileRecommendationImpressionRepository impressionRepository;
+	private final ProfileRecommendationSessionRepository recommendationSessionRepository;
 	private final ProfileInteractionEventRepository interactionEventRepository;
 	private final ProfileBlockRepository blockRepository;
 
@@ -51,6 +53,7 @@ public class ProfileDeletionService {
 				profileId,
 				profileId
 		);
+		recommendationSessionRepository.deleteAllByOwnerProfileId(profileId);
 		interactionEventRepository.deleteAllBySourceProfileIdOrTargetProfileId(
 				profileId,
 				profileId

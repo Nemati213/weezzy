@@ -40,8 +40,13 @@ import ru.itmo.nemat.weezzy.profile.photo.ProfilePhotoRepository;
 import ru.itmo.nemat.weezzy.profile.photo.ProfilePhotoStatus;
 import ru.itmo.nemat.weezzy.profile.skill.ProfileSkill;
 import ru.itmo.nemat.weezzy.profile.skill.ProfileSkillRepository;
+import ru.itmo.nemat.weezzy.recommendation.dto.RecommendationFilter;
 import ru.itmo.nemat.weezzy.recommendation.impression.ProfileRecommendationImpression;
 import ru.itmo.nemat.weezzy.recommendation.impression.ProfileRecommendationImpressionRepository;
+import ru.itmo.nemat.weezzy.recommendation.session.ProfileRecommendationEntry;
+import ru.itmo.nemat.weezzy.recommendation.session.ProfileRecommendationEntryRepository;
+import ru.itmo.nemat.weezzy.recommendation.session.ProfileRecommendationSession;
+import ru.itmo.nemat.weezzy.recommendation.session.ProfileRecommendationSessionRepository;
 import ru.itmo.nemat.weezzy.security.session.AuthSessionRepository;
 import ru.itmo.nemat.weezzy.skill.Skill;
 import ru.itmo.nemat.weezzy.skill.SkillRepository;
@@ -119,6 +124,10 @@ class AccountDeletionControllerTests {
 	private ProfileInteractionEventRepository interactionEventRepository;
 	@Autowired
 	private ProfileRecommendationImpressionRepository impressionRepository;
+	@Autowired
+	private ProfileRecommendationSessionRepository recommendationSessionRepository;
+	@Autowired
+	private ProfileRecommendationEntryRepository recommendationEntryRepository;
 	@Autowired
 	private SkillSuggestionRepository skillSuggestionRepository;
 	@Autowired
@@ -259,6 +268,8 @@ class AccountDeletionControllerTests {
 		impression.setTargetProfileId(other.profileId());
 		impression.setShownAt(LocalDateTime.now());
 		impressionRepository.save(impression);
+		createRecommendationSession(account.profileId(), other.profileId());
+		createRecommendationSession(other.profileId(), account.profileId());
 
 		ProfileInteractionEvent event = new ProfileInteractionEvent();
 		event.setSourceProfileId(account.profileId());
@@ -270,6 +281,23 @@ class AccountDeletionControllerTests {
 		block.setBlockerProfileId(account.profileId());
 		block.setBlockedProfileId(other.profileId());
 		blockRepository.save(block);
+	}
+
+	private void createRecommendationSession(UUID ownerProfileId, UUID targetProfileId) {
+		LocalDateTime now = LocalDateTime.now();
+		ProfileRecommendationSession session = new ProfileRecommendationSession();
+		session.setOwnerProfileId(ownerProfileId);
+		session.setClientRequestId(UUID.randomUUID());
+		session.setFilter(new RecommendationFilter(null, null, null, null, null, null));
+		session.setPageSize(20);
+		session.setEntryCount(1);
+		session.setCreatedAt(now);
+		session.setExpiresAt(now.plusDays(1));
+		recommendationSessionRepository.save(session);
+		ProfileRecommendationEntry entry = new ProfileRecommendationEntry();
+		entry.setSessionId(session.getId());
+		entry.setTargetProfileId(targetProfileId);
+		recommendationEntryRepository.save(entry);
 	}
 
 	private void assertPrivateAuthDataExists(UUID userId) {
@@ -306,6 +334,12 @@ class AccountDeletionControllerTests {
 		assertThat(impressionRepository.findAll()).noneMatch(impression ->
 				involves(impression.getSourceProfileId(), impression.getTargetProfileId(), account)
 		);
+		assertThat(recommendationSessionRepository.findAll()).singleElement()
+				.extracting(ProfileRecommendationSession::getOwnerProfileId)
+				.isEqualTo(survivor.profileId());
+		assertThat(recommendationEntryRepository.findAll()).singleElement()
+				.extracting(ProfileRecommendationEntry::getTargetProfileId)
+				.isEqualTo(account.profileId());
 		assertThat(interactionEventRepository.findAll()).noneMatch(event ->
 				involves(event.getSourceProfileId(), event.getTargetProfileId(), account)
 		);
