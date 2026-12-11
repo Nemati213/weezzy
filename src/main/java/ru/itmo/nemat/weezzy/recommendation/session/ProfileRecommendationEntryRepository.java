@@ -27,6 +27,11 @@ public interface ProfileRecommendationEntryRepository
 			@Param("endExclusive") int endExclusive
 	);
 
+	List<ProfileRecommendationEntry> findBySessionIdAndIdIn(
+			UUID sessionId,
+			Collection<UUID> ids
+	);
+
 	@Modifying(flushAutomatically = true)
 	@Transactional
 	@Query("""

@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.nemat.weezzy.profile.ProfileService;
 import ru.itmo.nemat.weezzy.recommendation.dto.CreateRecommendationSessionRequest;
 import ru.itmo.nemat.weezzy.recommendation.dto.RecommendationSessionPageResponse;
+import ru.itmo.nemat.weezzy.recommendation.dto.RecordRecommendationImpressionsRequest;
+import ru.itmo.nemat.weezzy.recommendation.impression.ProfileRecommendationSessionImpressionService;
 import ru.itmo.nemat.weezzy.recommendation.page.ProfileRecommendationPageService;
 import ru.itmo.nemat.weezzy.recommendation.session.ProfileRecommendationSessionService;
 import ru.itmo.nemat.weezzy.security.JwtAuthenticatedUser;
@@ -29,6 +31,7 @@ import java.util.UUID;
 public class RecommendationSessionController {
 	private final ProfileRecommendationSessionService sessions;
 	private final ProfileRecommendationPageService pages;
+	private final ProfileRecommendationSessionImpressionService impressions;
 	private final ProfileService profileService;
 
 	@PostMapping
@@ -62,5 +65,18 @@ public class RecommendationSessionController {
 		return ResponseEntity.ok()
 				.cacheControl(CacheControl.noStore().cachePrivate())
 				.body(pages.findForProfile(profileId, sessionId, cursor));
+	}
+
+	@PostMapping("/{sessionId}/impressions")
+	public ResponseEntity<Void> recordImpressions(
+			@AuthenticationPrincipal JwtAuthenticatedUser user,
+			@PathVariable UUID sessionId,
+			@Valid @RequestBody RecordRecommendationImpressionsRequest request
+	) {
+		UUID profileId = profileService.findIdByUserId(user.id());
+		impressions.recordForProfile(profileId, sessionId, request.entryIds());
+		return ResponseEntity.noContent()
+				.cacheControl(CacheControl.noStore().cachePrivate())
+				.build();
 	}
 }

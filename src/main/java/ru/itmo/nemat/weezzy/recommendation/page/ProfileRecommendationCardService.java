@@ -69,6 +69,16 @@ public class ProfileRecommendationCardService {
 				.toList();
 	}
 
+	@Transactional(readOnly = true)
+	public Set<UUID> findVisibleProfileIds(
+			UUID viewerProfileId,
+			Collection<UUID> targetProfileIds
+	) {
+		return findVisibleProfiles(viewerProfileId, targetProfileIds).stream()
+				.map(Profile::getId)
+				.collect(Collectors.toSet());
+	}
+
 	private List<Profile> findVisibleProfiles(
 			UUID viewerProfileId,
 			Collection<UUID> targetProfileIds

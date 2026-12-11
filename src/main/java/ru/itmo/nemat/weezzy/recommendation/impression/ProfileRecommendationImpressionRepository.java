@@ -24,7 +24,10 @@ public interface ProfileRecommendationImpressionRepository
 			)
 			VALUES (:sourceProfileId, :targetProfileId, :shownAt)
 			ON CONFLICT (source_profile_id, target_profile_id)
-			DO UPDATE SET shown_at = EXCLUDED.shown_at
+			DO UPDATE SET shown_at = GREATEST(
+			    profile_recommendation_impressions.shown_at,
+			    EXCLUDED.shown_at
+			)
 			""", nativeQuery = true)
 	void upsert(
 			@Param("sourceProfileId") UUID sourceProfileId,
