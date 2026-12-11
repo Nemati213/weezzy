@@ -63,6 +63,19 @@ public interface ProfileBlockRepository extends JpaRepository<ProfileBlock, Prof
 	);
 
 	@Query("""
+			SELECT profileBlock
+			FROM ProfileBlock profileBlock
+			WHERE (profileBlock.blockerProfileId = :profileId
+					AND profileBlock.blockedProfileId IN :otherProfileIds)
+				OR (profileBlock.blockedProfileId = :profileId
+					AND profileBlock.blockerProfileId IN :otherProfileIds)
+			""")
+	List<ProfileBlock> findAllBetween(
+			@Param("profileId") UUID profileId,
+			@Param("otherProfileIds") Collection<UUID> otherProfileIds
+	);
+
+	@Query("""
 			SELECT CASE WHEN COUNT(profileBlock) > 0 THEN true ELSE false END
 			FROM ProfileBlock profileBlock
 			WHERE profileBlock.blockerProfileId IN :profileIds

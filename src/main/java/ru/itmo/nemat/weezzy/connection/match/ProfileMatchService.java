@@ -20,6 +20,7 @@ import ru.itmo.nemat.weezzy.profile.photo.ProfilePhotoService;
 import ru.itmo.nemat.weezzy.profile.photo.dto.ProfilePhotoResponse;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -137,6 +138,19 @@ public class ProfileMatchService {
 	@Transactional(readOnly = true)
 	public boolean hasMatch(UUID firstProfileId, UUID secondProfileId) {
 		return repository.existsById(normalizedId(firstProfileId, secondProfileId));
+	}
+
+	@Transactional(readOnly = true)
+	public Set<UUID> findMatchedProfileIds(
+			UUID profileId,
+			Collection<UUID> otherProfileIds
+	) {
+		if (otherProfileIds.isEmpty()) {
+			return Set.of();
+		}
+		return repository.findAllBetween(profileId, otherProfileIds).stream()
+				.map(profileMatch -> otherProfileId(profileId, profileMatch))
+				.collect(Collectors.toSet());
 	}
 
 	@Transactional

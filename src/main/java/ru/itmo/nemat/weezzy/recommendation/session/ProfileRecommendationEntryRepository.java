@@ -1,10 +1,13 @@
 package ru.itmo.nemat.weezzy.recommendation.session;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,5 +25,20 @@ public interface ProfileRecommendationEntryRepository
 			@Param("sessionId") UUID sessionId,
 			@Param("startInclusive") int startInclusive,
 			@Param("endExclusive") int endExclusive
+	);
+
+	@Modifying(flushAutomatically = true)
+	@Transactional
+	@Query("""
+			UPDATE ProfileRecommendationEntry entry
+			SET entry.firstDeliveredAt = :deliveredAt
+			WHERE entry.sessionId = :sessionId
+				AND entry.id IN :entryIds
+				AND entry.firstDeliveredAt IS NULL
+			""")
+	int markDelivered(
+			@Param("sessionId") UUID sessionId,
+			@Param("entryIds") Collection<UUID> entryIds,
+			@Param("deliveredAt") LocalDateTime deliveredAt
 	);
 }

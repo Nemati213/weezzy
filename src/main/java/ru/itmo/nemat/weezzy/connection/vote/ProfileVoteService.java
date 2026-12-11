@@ -17,7 +17,9 @@ import ru.itmo.nemat.weezzy.profile.Profile;
 import ru.itmo.nemat.weezzy.profile.ProfileService;
 import ru.itmo.nemat.weezzy.profile.ProfileStatus;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -176,6 +178,23 @@ public class ProfileVoteService {
 		return repository.findBySourceProfileId(sourceProfileId).stream()
 				.map(ProfileVote::getTargetProfileId)
 				.collect(Collectors.toSet());
+	}
+
+	@Transactional(readOnly = true)
+	public Map<UUID, ProfileVoteAction> findActionsByTargetProfileIds(
+			UUID sourceProfileId,
+			Collection<UUID> targetProfileIds
+	) {
+		if (targetProfileIds.isEmpty()) {
+			return Map.of();
+		}
+		return repository.findBySourceProfileIdAndTargetProfileIdIn(
+				sourceProfileId,
+				targetProfileIds
+		).stream().collect(Collectors.toMap(
+				ProfileVote::getTargetProfileId,
+				ProfileVote::getAction
+		));
 	}
 
 	@Transactional(readOnly = true)

@@ -17,6 +17,7 @@ import ru.itmo.nemat.weezzy.profile.photo.ProfilePhotoService;
 import ru.itmo.nemat.weezzy.profile.photo.dto.ProfilePhotoResponse;
 import ru.itmo.nemat.weezzy.user.AccountAccessService;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -126,6 +127,21 @@ public class ProfileBlockService {
 	@Transactional(readOnly = true)
 	public boolean isBlockedBetween(UUID firstProfileId, UUID secondProfileId) {
 		return repository.existsBetween(firstProfileId, secondProfileId);
+	}
+
+	@Transactional(readOnly = true)
+	public Set<UUID> findProfileIdsBlockedBetween(
+			UUID profileId,
+			Collection<UUID> otherProfileIds
+	) {
+		if (otherProfileIds.isEmpty()) {
+			return Set.of();
+		}
+		return repository.findAllBetween(profileId, otherProfileIds).stream()
+				.map(block -> block.getBlockerProfileId().equals(profileId)
+						? block.getBlockedProfileId()
+						: block.getBlockerProfileId())
+				.collect(Collectors.toSet());
 	}
 
 	@Transactional(readOnly = true)

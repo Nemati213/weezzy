@@ -6,10 +6,24 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
 public interface ProfileMatchRepository extends JpaRepository<ProfileMatch, ProfileMatchId> {
+	@Query("""
+			SELECT profileMatch
+			FROM ProfileMatch profileMatch
+			WHERE (profileMatch.firstProfileId = :profileId
+					AND profileMatch.secondProfileId IN :otherProfileIds)
+				OR (profileMatch.secondProfileId = :profileId
+					AND profileMatch.firstProfileId IN :otherProfileIds)
+			""")
+	List<ProfileMatch> findAllBetween(
+			@Param("profileId") UUID profileId,
+			@Param("otherProfileIds") Collection<UUID> otherProfileIds
+	);
+
 	@Query(value = """
 			SELECT profile_match.*
 			FROM profile_matches profile_match
