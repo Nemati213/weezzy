@@ -16,8 +16,20 @@ import java.time.Duration;
 public record RecommendationProperties(
 		@Valid @NotNull Weights weights,
 		@NotNull Duration impressionCooldown,
-		@Valid @NotNull @DefaultValue Session session
+		@NotNull @DefaultValue("7d") Duration impressionRetention,
+		@Valid @NotNull @DefaultValue Session session,
+		@Valid @NotNull @DefaultValue Cleanup cleanup
 ) {
+	@AssertTrue(message = "impression retention must be positive and cover cooldown")
+	public boolean isRetentionSufficient() {
+		return positive(impressionRetention) && impressionCooldown != null
+				&& impressionRetention.compareTo(impressionCooldown) >= 0;
+	}
+
+	private static boolean positive(Duration duration) {
+		return duration != null && !duration.isZero() && !duration.isNegative();
+	}
+
 	public record Weights(
 			@PositiveOrZero int skill,
 			@PositiveOrZero int interest,
@@ -32,7 +44,19 @@ public record RecommendationProperties(
 	) {
 		@AssertTrue(message = "recommendation session ttl must be positive")
 		public boolean isTtlPositive() {
-			return ttl != null && !ttl.isZero() && !ttl.isNegative();
+			return positive(ttl);
+		}
+	}
+
+	public record Cleanup(
+			@DefaultValue("true") boolean enabled,
+			@NotNull @DefaultValue("15m") Duration interval,
+			@Positive @DefaultValue("5000") int batchSize,
+			@Positive @DefaultValue("20") int maxBatchesPerRun
+	) {
+		@AssertTrue(message = "recommendation cleanup interval must be positive")
+		public boolean isIntervalPositive() {
+			return positive(interval);
 		}
 	}
 }

@@ -48,6 +48,12 @@ app:
       interest: 2
       goal: 5
     impression-cooldown: 7d
+    impression-retention: 7d
+    cleanup:
+      enabled: ${RECOMMENDATION_CLEANUP_ENABLED:true}
+      interval: ${RECOMMENDATION_CLEANUP_INTERVAL:PT15M}
+      batch-size: ${RECOMMENDATION_CLEANUP_BATCH_SIZE:5000}
+      max-batches-per-run: ${RECOMMENDATION_CLEANUP_MAX_BATCHES_PER_RUN:20}
   notification:
     pair-dedup-window: ${NOTIFICATION_PAIR_DEDUP_WINDOW:15d}
   team-recommendation:
