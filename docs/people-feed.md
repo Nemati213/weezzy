@@ -2,7 +2,7 @@
 
 Статус: контракт согласован (2026-12-15); реализованы снятие голоса,
 дедупликация уведомлений, схема хранения, создание сессий, чтение страниц,
-их HTTP API и учёт показов (этапы 2–7, V52–V53). Cleanup ещё нет.
+их HTTP API, учёт показов и cleanup (этапы 2–8, V52–V53).
 Порядок работ — `docs/people-feed-roadmap.md`. Образец механики —
 `docs/team-recommendations.md`; здесь описаны только решения и отличия
 ленты людей. Если правило не указано, действует аналогичное правило команд.
@@ -269,8 +269,16 @@ DELETED и исчезают с истечением сессии.
 | cleanup.enabled / interval | true / 15 минут |
 | cleanup.batch-size / max-batches-per-run | 5000 / 20 |
 
-Cleanup — как у команд: истёкшие сессии и их записи пакетами с SKIP LOCKED,
-история показов строго старше retention.
+Cleanup — как у команд: истёкшие сессии (expiresAt <= now) и их записи пакетами
+с SKIP LOCKED, история показов строго старше retention. Показ ровно на границе
+сохраняется, как и в отборе, поэтому очистка не сокращает cooldown. Retention
+меньше cooldown не даёт приложению запуститься. События RECOMMENDATION_IMPRESSION
+в profile_interaction_events cleanup не удаляет.
+
+Переменные окружения: RECOMMENDATION_CLEANUP_ENABLED, RECOMMENDATION_CLEANUP_INTERVAL,
+RECOMMENDATION_CLEANUP_BATCH_SIZE, RECOMMENDATION_CLEANUP_MAX_BATCHES_PER_RUN.
+Метрики — с префиксом weezzy.recommendation.cleanup: runs, batches, deleted, duration;
+смысл и теги те же, что у команд. В Gradle-тестах расписание отключено.
 
 Оценка хранения: 1000 записей × ~270 байт ≈ 0,27 МБ на сессию; создание —
 один ранжирующий запрос с LIMIT. Точные цифры — volumeTest на этапе 10.
