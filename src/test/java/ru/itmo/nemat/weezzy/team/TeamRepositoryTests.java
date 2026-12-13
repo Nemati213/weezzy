@@ -76,6 +76,10 @@ class TeamRepositoryTests {
 		Team team = createTeam();
 		TeamMember owner = addMember(team, team.getOwnerProfile());
 		TeamMember teammate = addMember(team, createProfile("Teammate"));
+		jdbcTemplate.update("""
+				UPDATE team_members SET joined_at = joined_at + INTERVAL '1 second'
+				WHERE team_id = ? AND profile_id = ?
+				""", team.getId(), teammate.getProfile().getId());
 		TeamInvitation invitation = invite(team, createProfile("Invitee"));
 
 		Team found = teamRepository.findById(team.getId()).orElseThrow();
