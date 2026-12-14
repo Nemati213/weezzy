@@ -24,8 +24,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -321,6 +323,8 @@ fun WeezzyLoading(modifier: Modifier = Modifier) {
 
 enum class WeezzyRoundButtonKind { POSITIVE, NEGATIVE }
 
+val WeezzyRoundButtonSize = 72.dp
+
 @Composable
 fun WeezzyRoundIconButton(
     icon: ImageVector,
@@ -339,7 +343,7 @@ fun WeezzyRoundIconButton(
     FilledIconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.size(72.dp),
+        modifier = modifier.size(WeezzyRoundButtonSize),
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = container,
             contentColor = content,
@@ -393,4 +397,23 @@ fun WeezzyConfirmDialog(
             TextButton(onClick = onDismiss) { Text("Отмена") }
         },
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WeezzyBottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = WeezzyTheme.spacing.lg,
+                    end = WeezzyTheme.spacing.lg,
+                    bottom = WeezzyTheme.spacing.lg,
+                ),
+            verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
+            content = content,
+        )
+    }
 }

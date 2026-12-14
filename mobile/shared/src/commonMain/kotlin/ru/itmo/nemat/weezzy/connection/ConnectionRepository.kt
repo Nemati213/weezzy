@@ -8,6 +8,9 @@ class ConnectionRepository(private val api: ConnectionApi) {
     suspend fun vote(targetProfileId: String, action: ProfileVoteAction): Result<VoteResponse> =
         apiCall { api.vote(targetProfileId, CreateVoteRequest(action)) }
 
+    suspend fun removeVote(targetProfileId: String): Result<Unit> =
+        apiCall { api.removeVote(targetProfileId) }
+
     suspend fun matches(cursor: String?, limit: Int): Result<MatchPageResponse> =
         apiCall { api.matches(cursor, limit) }
 

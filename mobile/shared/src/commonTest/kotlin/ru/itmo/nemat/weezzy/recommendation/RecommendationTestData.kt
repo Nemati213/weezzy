@@ -10,9 +10,24 @@ fun recommendationJson(id: String, name: String = "Person $id", skills: List<Str
         """"reason":{"scoreBreakdown":{"skills":3,"interests":0,"goals":2},""" +
         """"matchedCounts":{"skills":1,"interests":0,"goals":1}}}"""
 
-fun recommendationPage(ids: List<String>, nextCursor: String? = null) =
-    """{"content":[${ids.joinToString(",") { recommendationJson(it) }}],""" +
-        """"nextCursor":${nextCursor?.let { "\"$it\"" } ?: "null"}}"""
+fun sessionItemJson(id: String, myVote: String? = null, matched: Boolean = false) =
+    recommendationJson(id).dropLast(1) +
+        ""","entryId":"e-$id","myVote":${myVote?.let { "\"$it\"" } ?: "null"},"matched":$matched}"""
+
+fun sessionPageJson(
+    items: List<String>,
+    sessionId: String = "s1",
+    pageCursor: String = "c0",
+    nextCursor: String? = null,
+    previousCursor: String? = null,
+    snapshotLimited: Boolean = false,
+) =
+    """{"sessionId":"$sessionId","createdAt":"2026-12-17T12:00:00",""" +
+        """"expiresAt":"2026-12-18T12:00:00","pageSize":10,"entryCount":${items.size},""" +
+        """"snapshotLimited":$snapshotLimited,"items":[${items.joinToString(",")}],""" +
+        """"pageCursor":"$pageCursor",""" +
+        """"nextCursor":${nextCursor?.let { "\"$it\"" } ?: "null"},""" +
+        """"previousCursor":${previousCursor?.let { "\"$it\"" } ?: "null"}}"""
 
 fun voteJson(target: String, action: String = "LIKE", matched: Boolean = false) =
     """{"sourceProfileId":"me","targetProfileId":"$target","action":"$action",""" +

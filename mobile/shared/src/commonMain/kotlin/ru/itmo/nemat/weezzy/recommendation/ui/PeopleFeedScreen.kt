@@ -1,55 +1,62 @@
 package ru.itmo.nemat.weezzy.recommendation.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.abs
 import kotlin.math.min
-import kotlin.math.sign
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import ru.itmo.nemat.weezzy.connection.ConnectionErrors
 import ru.itmo.nemat.weezzy.connection.ConnectionRepository
 import ru.itmo.nemat.weezzy.connection.ProfileVoteAction
 import ru.itmo.nemat.weezzy.connection.ui.MatchScreen
+import ru.itmo.nemat.weezzy.designsystem.WeezzyBottomSheet
 import ru.itmo.nemat.weezzy.designsystem.WeezzyChipGroup
 import ru.itmo.nemat.weezzy.designsystem.WeezzyIcons
 import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
@@ -58,35 +65,42 @@ import ru.itmo.nemat.weezzy.designsystem.WeezzyMessageKind
 import ru.itmo.nemat.weezzy.designsystem.WeezzyOutlinedButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyRoundButtonKind
+import ru.itmo.nemat.weezzy.designsystem.WeezzyRoundButtonSize
 import ru.itmo.nemat.weezzy.designsystem.WeezzyRoundIconButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzySectionTitle
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTag
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
+import ru.itmo.nemat.weezzy.network.AppError
+import ru.itmo.nemat.weezzy.network.isTemporary
 import ru.itmo.nemat.weezzy.profile.ProfileErrors
 import ru.itmo.nemat.weezzy.profile.ProfileResponse
 import ru.itmo.nemat.weezzy.profile.studyLine
 import ru.itmo.nemat.weezzy.profile.ui.ProfilePhotoGallery
-import ru.itmo.nemat.weezzy.recommendation.ProfileRecommendationResponse
 import ru.itmo.nemat.weezzy.recommendation.RecommendationRepository
+import ru.itmo.nemat.weezzy.recommendation.RecommendationSessionItemResponse
 
 data class FeedNotice(val text: String, val error: Boolean)
 
 data class PeopleFeedUiState(
-    val cards: List<ProfileRecommendationResponse> = emptyList(),
-    val nextCursor: String? = null,
-    val loading: Boolean = true,
-    val loadingMore: Boolean = false,
+    val sessionId: String? = null,
+    val window: FeedWindow = FeedWindow(),
+    val currentEntryId: String? = null,
+    val snapshotLimited: Boolean = false,
     val error: String? = null,
     val voting: Boolean = false,
     val notice: FeedNotice? = null,
     val match: ProfileResponse? = null,
 ) {
-    val current: ProfileRecommendationResponse? get() = cards.firstOrNull()
+    val cards: List<RecommendationSessionItemResponse> get() = window.cards
+    val currentIndex: Int get() = window.indexOf(currentEntryId)
+    val current: RecommendationSessionItemResponse? get() = cards.getOrNull(currentIndex)
     val exhausted: Boolean
-        get() = cards.isEmpty() && nextCursor == null && !loading && !loadingMore && error == null
+        get() = sessionId != null && current == null && window.nextCursor == null && error == null
+    val loading: Boolean get() = current == null && !exhausted && error == null
 }
 
+@OptIn(ExperimentalUuidApi::class)
 class PeopleFeedViewModel(
     private val recommendations: RecommendationRepository,
     private val connections: ConnectionRepository,
@@ -95,119 +109,328 @@ class PeopleFeedViewModel(
     private val _state = MutableStateFlow(PeopleFeedUiState())
     val state: StateFlow<PeopleFeedUiState> = _state.asStateFlow()
 
-    private val seenProfileIds = mutableSetOf<String>()
+    private val impressions = FeedImpressions(recommendations, viewModelScope)
+    private val stalePages = ArrayDeque<String>()
+    private var clientRequestId = Uuid.random().toString()
+    private var sessionLost = false
+    private var backwardFailed = false
+    private var moves = 0
+    private var votes = 0
     private var loadJob: Job? = null
+    private var voteJob: Job? = null
 
     init {
-        refresh()
+        load()
     }
 
     fun refresh() {
-        if (loadJob?.isActive == true || _state.value.voting) return
-        seenProfileIds.clear()
-        _state.value = PeopleFeedUiState(match = _state.value.match)
-        load(cursor = null)
+        val state = _state.value
+        if (state.sessionId == null && state.error == null) return
+        loadJob?.cancel()
+        startNewSession()
+        load()
     }
 
     fun retry() {
-        val state = _state.value
-        if (loadJob?.isActive == true) return
-        if (state.nextCursor != null) {
-            _state.update { it.copy(loadingMore = true, error = null) }
-            load(state.nextCursor)
-        } else {
-            refresh()
-        }
+        if (_state.value.error == null) return
+        if (sessionLost) startNewSession() else _state.update { it.copy(error = null) }
+        load()
     }
 
-    fun like() = vote(ProfileVoteAction.LIKE)
+    fun next() {
+        val state = _state.value
+        if (state.current == null) return
+        moveTo(state.cards.getOrNull(state.currentIndex + 1)?.entryId)
+        load()
+    }
 
-    fun pass() = vote(ProfileVoteAction.PASS)
+    fun previous() {
+        val state = _state.value
+        if (state.currentIndex > 0) {
+            moveTo(state.cards[state.currentIndex - 1].entryId)
+        } else {
+            backwardFailed = false
+        }
+        load()
+    }
 
-    fun skip() {
-        if (_state.value.current == null) return
-        _state.update { it.copy(cards = it.cards.drop(1), notice = null) }
-        loadMoreIfNeeded()
+    fun onCardSettled(entryId: String?) {
+        val state = _state.value
+        when {
+            entryId != null && entryId !in state.window -> return
+            entryId != state.currentEntryId -> moveTo(entryId)
+            state.currentIndex == 0 -> backwardFailed = false
+            else -> return
+        }
+        load()
+    }
+
+    fun like(entryId: String) = vote(entryId, ProfileVoteAction.LIKE)
+
+    fun pass(entryId: String) = vote(entryId, ProfileVoteAction.PASS)
+
+    fun undoVote(entryId: String) {
+        val card = _state.value.window.card(entryId) ?: return
+        if (_state.value.voting || card.myVote == null) return
+        startVoting(card.entryId, vote = null)
+        _state.update { it.copy(notice = null) }
+        voteJob = viewModelScope.launch {
+            connections.removeVote(card.profile.id).fold(
+                onSuccess = { _state.update { it.copy(voting = false) } },
+                onFailure = { error ->
+                    if (error is AppError.Http && error.status == 404) {
+                        removeUnavailable(card.entryId)
+                    } else {
+                        restoreVote(card, ConnectionErrors.removeVote(error), returnToCard = false)
+                    }
+                },
+            )
+        }
     }
 
     fun onMatchHandled() {
         _state.update { it.copy(match = null) }
     }
 
-    private fun vote(action: ProfileVoteAction) {
-        val card = _state.value.current ?: return
-        if (_state.value.voting) return
-        _state.update { it.copy(cards = it.cards.drop(1), voting = true, notice = null) }
-        loadMoreIfNeeded()
-        viewModelScope.launch {
+    fun onCardVisible(entryId: String?) {
+        impressions.watch(_state.value.sessionId, entryId)
+    }
+
+    fun onScreenShown() {
+        impressions.send()
+        val state = _state.value
+        if (state.sessionId == null) return
+        val pages = state.window.pages
+        val current = pages.firstOrNull { page ->
+            page.items.any { it.entryId == state.currentEntryId }
+        } ?: pages.last()
+        stalePages.clear()
+        stalePages += current.cursor
+        stalePages += pages.map { it.cursor }.filter { it != current.cursor }
+        load()
+    }
+
+    fun onScreenHidden() {
+        impressions.send()
+    }
+
+    private fun vote(entryId: String, action: ProfileVoteAction) {
+        val state = _state.value
+        val card = state.window.card(entryId) ?: return
+        if (state.voting || card.myVote != null) return
+        startVoting(entryId, action)
+        moveTo(state.cards.getOrNull(state.window.indexOf(entryId) + 1)?.entryId)
+        val movesAfterVote = moves
+        voteJob = viewModelScope.launch {
             connections.vote(card.profile.id, action).fold(
                 onSuccess = { result ->
                     _state.update {
                         it.copy(
                             voting = false,
+                            window = it.window.updateCard(card.entryId) { item ->
+                                item.copy(myVote = result.action, matched = result.matched)
+                            },
                             match = if (result.matched) card.profile else it.match,
                         )
                     }
                 },
                 onFailure = { error ->
-                    _state.update {
-                        if (ConnectionErrors.isTargetUnavailable(error)) {
-                            it.copy(
-                                voting = false,
-                                notice = FeedNotice(ConnectionErrors.TARGET_UNAVAILABLE, false),
-                            )
-                        } else {
-                            it.copy(
-                                cards = listOf(card) + it.cards,
-                                voting = false,
-                                notice = FeedNotice(ConnectionErrors.vote(error), true),
-                            )
-                        }
+                    if (ConnectionErrors.isTargetUnavailable(error)) {
+                        removeUnavailable(card.entryId)
+                    } else {
+                        restoreVote(
+                            card = card,
+                            message = ConnectionErrors.vote(error),
+                            returnToCard = moves == movesAfterVote,
+                        )
                     }
+                },
+            )
+        }
+        load()
+    }
+
+    private fun startVoting(entryId: String, vote: ProfileVoteAction?) {
+        votes++
+        _state.update {
+            it.copy(
+                voting = true,
+                window = it.window.updateCard(entryId) { item ->
+                    item.copy(myVote = vote, matched = false)
                 },
             )
         }
     }
 
-    private fun loadMoreIfNeeded() {
-        val state = _state.value
-        val cursor = state.nextCursor ?: return
-        if (loadJob?.isActive == true || state.cards.size > PREFETCH_THRESHOLD) return
-        _state.update { it.copy(loadingMore = true) }
-        load(cursor)
+    private fun restoreVote(
+        card: RecommendationSessionItemResponse,
+        message: String,
+        returnToCard: Boolean,
+    ) {
+        _state.update {
+            it.copy(
+                voting = false,
+                window = it.window.updateCard(card.entryId) { item ->
+                    item.copy(myVote = card.myVote, matched = card.matched)
+                },
+                currentEntryId = card.entryId.takeIf { id -> returnToCard && id in it.window }
+                    ?: it.currentEntryId,
+                notice = FeedNotice(message, true),
+            )
+        }
     }
 
-    private fun load(cursor: String?) {
+    private fun removeUnavailable(entryId: String) {
+        _state.update {
+            it.withWindow(it.window.remove(entryId)).copy(
+                voting = false,
+                notice = FeedNotice(ConnectionErrors.TARGET_UNAVAILABLE, false),
+            )
+        }
+        load()
+    }
+
+    private fun moveTo(entryId: String?) {
+        moves++
+        backwardFailed = false
+        if (entryId == null && sessionLost) {
+            startNewSession()
+        } else {
+            _state.update { it.copy(currentEntryId = entryId, error = null, notice = null) }
+        }
+    }
+
+    private fun startNewSession() {
+        clientRequestId = Uuid.random().toString()
+        sessionLost = false
+        backwardFailed = false
+        stalePages.clear()
+        _state.update { PeopleFeedUiState(voting = it.voting, match = it.match) }
+    }
+
+    private fun load() {
+        if (loadJob?.isActive == true) return
         loadJob = viewModelScope.launch {
-            recommendations.page(cursor, PAGE_SIZE).fold(
-                onSuccess = { page ->
-                    val fresh = page.content.filter { seenProfileIds.add(it.profile.id) }
-                    _state.update {
-                        it.copy(
-                            cards = it.cards + fresh,
-                            nextCursor = page.nextCursor,
-                            loading = false,
-                            loadingMore = false,
-                            error = null,
-                        )
+            while (true) {
+                val state = _state.value
+                when {
+                    state.sessionId == null ->
+                        if (state.error == null) createSession() else return@launch
+                    stalePages.isNotEmpty() ->
+                        reloadPage(state.sessionId, stalePages.removeFirst())
+                    else -> {
+                        val direction = neededDirection(state) ?: return@launch
+                        loadPage(state.sessionId, direction)
                     }
-                },
-                onFailure = { error ->
-                    _state.update {
-                        it.copy(
-                            loading = false,
-                            loadingMore = false,
-                            error = ProfileErrors.common(error),
-                        )
-                    }
-                },
-            )
+                }
+            }
         }
     }
+
+    private fun neededDirection(state: PeopleFeedUiState): FeedDirection? {
+        val index = state.currentIndex
+        val canLoadNext = state.window.nextCursor != null && state.error == null
+        val canLoadPrevious = state.window.previousCursor != null && !backwardFailed
+        return when {
+            sessionLost -> null
+            canLoadNext && state.cards.size - index - 1 <= PREFETCH_THRESHOLD ->
+                FeedDirection.FORWARD
+            canLoadPrevious && index <= PREFETCH_THRESHOLD -> FeedDirection.BACKWARD
+            else -> null
+        }
+    }
+
+    private suspend fun createSession() {
+        voteJob?.join()
+        impressions.flush()
+        recommendations.createSession(clientRequestId, PAGE_SIZE).fold(
+            onSuccess = { page ->
+                _state.update {
+                    it.copy(
+                        sessionId = page.sessionId,
+                        window = FeedWindow(listOf(page.toFeedPage())),
+                        currentEntryId = page.items.firstOrNull()?.entryId,
+                        snapshotLimited = page.snapshotLimited,
+                    )
+                }
+            },
+            onFailure = { error ->
+                if (!error.isTemporary()) clientRequestId = Uuid.random().toString()
+                _state.update { it.copy(error = ProfileErrors.common(error)) }
+            },
+        )
+    }
+
+    private suspend fun loadPage(sessionId: String, direction: FeedDirection) {
+        val window = _state.value.window
+        val cursor = when (direction) {
+            FeedDirection.FORWARD -> window.nextCursor
+            FeedDirection.BACKWARD -> window.previousCursor
+        } ?: return
+        recommendations.sessionPage(sessionId, cursor).fold(
+            onSuccess = { page ->
+                _state.update {
+                    val entryId = it.currentEntryId
+                        ?: page.items.firstOrNull()?.entryId
+                            .takeIf { direction == FeedDirection.FORWARD }
+                    it.copy(
+                        window = it.window.extend(page.toFeedPage(), direction)
+                            .trim(entryId, direction, MAX_PAGES, PREFETCH_THRESHOLD),
+                        currentEntryId = entryId,
+                    )
+                }
+            },
+            onFailure = { error -> onPageFailure(error, direction) },
+        )
+    }
+
+    private fun onPageFailure(error: Throwable, direction: FeedDirection) {
+        val state = _state.value
+        val message = ProfileErrors.common(error)
+        if (error.isSessionLost()) {
+            sessionLost = true
+            when {
+                state.current != null -> Unit
+                state.cards.isEmpty() -> _state.update { it.copy(error = message) }
+                else -> startNewSession()
+            }
+        } else if (direction == FeedDirection.FORWARD) {
+            _state.update { it.copy(error = message) }
+        } else {
+            backwardFailed = true
+            if (state.currentIndex == 0) {
+                _state.update { it.copy(notice = FeedNotice(message, true)) }
+            }
+        }
+    }
+
+    private suspend fun reloadPage(sessionId: String, cursor: String) {
+        voteJob?.join()
+        if (_state.value.window.pages.none { it.cursor == cursor }) return
+        val votesBefore = votes
+        recommendations.sessionPage(sessionId, cursor).fold(
+            onSuccess = { page ->
+                if (votes == votesBefore) {
+                    _state.update { it.withWindow(it.window.replaceItems(cursor, page.items)) }
+                } else {
+                    stalePages.addFirst(cursor)
+                }
+            },
+            onFailure = { error -> if (error.isSessionLost()) startNewSession() },
+        )
+    }
+
+    private fun PeopleFeedUiState.withWindow(updated: FeedWindow) = copy(
+        window = updated,
+        currentEntryId = window.survivorFrom(currentEntryId, updated),
+    )
+
+    private fun Throwable.isSessionLost() = this is AppError.Http && status == 404
 
     companion object {
         const val PAGE_SIZE = 10
         const val PREFETCH_THRESHOLD = 3
+        const val MAX_PAGES = 3
     }
 }
 
@@ -218,6 +441,11 @@ fun PeopleFeedScreen(
     viewModel: PeopleFeedViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onScreenShown()
+        onPauseOrDispose { viewModel.onScreenHidden() }
+    }
 
     val match = state.match
     if (match != null) {
@@ -235,38 +463,89 @@ fun PeopleFeedScreen(
     Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
         FeedTopBar(onOpenMatches)
         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            val card = state.current
-            when {
-                card != null -> key(card.profile.id) {
-                    FeedCard(
-                        card = card,
-                        notice = state.notice,
-                        voting = state.voting,
-                        onLike = viewModel::like,
-                        onPass = viewModel::pass,
-                        onSkip = viewModel::skip,
-                    )
-                }
-                state.loading || state.loadingMore -> WeezzyLoading()
-                state.error != null -> FeedMessage {
-                    WeezzyMessage(state.error.orEmpty())
-                    WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::retry)
-                }
-                else -> FeedMessage {
-                    Text("Пока это все", style = WeezzyTheme.typography.titleLarge)
-                    Text(
-                        "Новые люди появятся позже, а тех, кого вы пропустили без ответа, " +
-                            "мы покажем снова через несколько дней",
-                        style = WeezzyTheme.typography.bodyLarge,
-                        color = WeezzyTheme.colors.onSurfaceVariant,
-                    )
-                    state.notice?.let { NoticeMessage(it) }
-                    WeezzyOutlinedButton(text = "Обновить", onClick = viewModel::refresh)
-                }
+            if (state.sessionId == null) {
+                FeedTail(state, viewModel)
+            } else {
+                key(state.sessionId) { FeedPager(state, viewModel) }
             }
+            state.notice?.let { NoticeMessage(it) }
         }
     }
 }
+
+@Composable
+private fun FeedPager(state: PeopleFeedUiState, viewModel: PeopleFeedViewModel) {
+    val latest by rememberUpdatedState(state)
+    val pager = remember { PagerState(currentPage = state.currentIndex) { latest.cards.size + 1 } }
+    var detailsEntryId by rememberSaveable { mutableStateOf<String?>(null) }
+    var onTail by remember { mutableStateOf(state.currentEntryId == null) }
+
+    SideEffect {
+        if (onTail && state.currentEntryId != null) pager.requestScrollToPage(state.currentIndex)
+        onTail = state.currentEntryId == null
+    }
+    LaunchedEffect(state.currentEntryId) {
+        pager.animateScrollToPage(latest.currentIndex)
+    }
+    LaunchedEffect(pager) {
+        snapshotFlow { if (pager.isScrollInProgress) null else pager.nearestKey() }
+            .filterNotNull()
+            .collect { key ->
+                if (!key.isTailKey()) {
+                    viewModel.onCardSettled(key)
+                } else if (key == latest.window.tailKey()) {
+                    viewModel.onCardSettled(null)
+                }
+            }
+    }
+    val visibleEntryId by remember {
+        derivedStateOf { pager.nearestKey()?.takeUnless { it.isTailKey() } }
+    }
+    LifecycleResumeEffect(viewModel, visibleEntryId) {
+        viewModel.onCardVisible(visibleEntryId)
+        onPauseOrDispose { viewModel.onCardVisible(null) }
+    }
+
+    VerticalPager(
+        state = pager,
+        key = { page -> latest.cards.getOrNull(page)?.entryId ?: latest.window.tailKey() },
+        beyondViewportPageCount = 1,
+        flingBehavior = PagerDefaults.flingBehavior(
+            state = pager,
+            snapPositionalThreshold = SWIPE_THRESHOLD,
+        ),
+        modifier = Modifier.fillMaxSize(),
+    ) { page ->
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            val card = state.cards.getOrNull(page)
+            if (card == null) {
+                FeedTail(state, viewModel)
+            } else {
+                FeedCard(
+                    card = card,
+                    voting = state.voting,
+                    onLike = { viewModel.like(card.entryId) },
+                    onPass = { viewModel.pass(card.entryId) },
+                    onUndo = { viewModel.undoVote(card.entryId) },
+                    onDetails = { detailsEntryId = card.entryId },
+                    onNext = viewModel::next,
+                    onPrevious = viewModel::previous,
+                )
+            }
+        }
+    }
+
+    detailsEntryId?.let { state.window.card(it) }?.let { card ->
+        FeedCardDetails(card, onDismiss = { detailsEntryId = null })
+    }
+}
+
+private fun PagerState.nearestKey(): String? =
+    layoutInfo.visiblePagesInfo.minByOrNull { abs(it.offset) }?.key as? String
+
+private fun FeedWindow.tailKey() = TAIL_KEY_PREFIX + cards.lastOrNull()?.entryId.orEmpty()
+
+private fun String.isTailKey() = startsWith(TAIL_KEY_PREFIX)
 
 @Composable
 private fun FeedTopBar(onOpenMatches: () -> Unit) {
@@ -283,140 +562,174 @@ private fun FeedTopBar(onOpenMatches: () -> Unit) {
 }
 
 @Composable
-private fun FeedMessage(content: @Composable () -> Unit) {
+private fun FeedTail(state: PeopleFeedUiState, viewModel: PeopleFeedViewModel) {
+    if (state.error == null && !state.exhausted) {
+        WeezzyLoading()
+        return
+    }
     Column(
         modifier = Modifier
             .widthIn(max = 480.dp)
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = WeezzyTheme.spacing.lg, vertical = WeezzyTheme.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
+            .fillMaxSize()
+            .padding(horizontal = WeezzyTheme.spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(
+            WeezzyTheme.spacing.md,
+            Alignment.CenterVertically,
+        ),
     ) {
-        content()
+        if (state.error != null) {
+            WeezzyMessage(state.error)
+            WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::retry)
+        } else {
+            Text("Пока это все", style = WeezzyTheme.typography.titleLarge)
+            Text(
+                if (state.snapshotLimited) {
+                    "Эта подборка закончилась. Обновите ленту, чтобы увидеть других людей"
+                } else {
+                    "Новые люди появятся позже, а тех, кого вы пропустили без ответа, " +
+                        "мы покажем снова через несколько дней"
+                },
+                style = WeezzyTheme.typography.bodyLarge,
+                color = WeezzyTheme.colors.onSurfaceVariant,
+            )
+            WeezzyOutlinedButton(text = "Обновить", onClick = viewModel::refresh)
+        }
     }
 }
 
 @Composable
 private fun FeedCard(
-    card: ProfileRecommendationResponse,
-    notice: FeedNotice?,
+    card: RecommendationSessionItemResponse,
     voting: Boolean,
     onLike: () -> Unit,
     onPass: () -> Unit,
-    onSkip: () -> Unit,
+    onUndo: () -> Unit,
+    onDetails: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
 ) {
-    val profile = card.profile
-    val scope = rememberCoroutineScope()
-    val offsetX = remember { Animatable(0f) }
-    var widthPx by remember { mutableIntStateOf(1) }
-    val dragState = rememberDraggableState { delta ->
-        scope.launch { offsetX.snapTo(offsetX.value + delta) }
-    }
-
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter,
+    Column(
+        modifier = Modifier
+            .widthIn(max = 480.dp)
+            .fillMaxSize()
+            .padding(horizontal = WeezzyTheme.spacing.lg, vertical = WeezzyTheme.spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.sm),
     ) {
-        Column(modifier = Modifier.widthIn(max = 480.dp).fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
-                    .draggable(
-                        state = dragState,
-                        orientation = Orientation.Horizontal,
-                        onDragStopped = { velocity ->
-                            val distance = offsetX.value
-                            val passed = abs(distance) > widthPx * SWIPE_DISTANCE_FRACTION ||
-                                abs(velocity) > SWIPE_VELOCITY
-                            if (passed) {
-                                val direction = if (distance != 0f) sign(distance) else sign(velocity)
-                                offsetX.animateTo(direction * widthPx * 1.5f, tween(200))
-                                onSkip()
-                            } else {
-                                offsetX.animateTo(0f, spring())
-                            }
+        ProfilePhotoGallery(card.profile, modifier = Modifier.fillMaxWidth().weight(1f))
+        FeedCardSummary(
+            profile = card.profile,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = "Подробнее", onClick = onDetails)
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction("Следующий человек") {
+                            onNext()
+                            true
+                        },
+                        CustomAccessibilityAction("Предыдущий человек") {
+                            onPrevious()
+                            true
                         },
                     )
-                    .semantics {
-                        customActions = listOf(
-                            CustomAccessibilityAction("Следующий без ответа") {
-                                onSkip()
-                                true
-                            },
-                        )
-                    },
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val progress = offsetX.value / widthPx
-                            translationX = offsetX.value
-                            rotationZ = progress * SWIPE_ROTATION_DEGREES
-                            alpha = 1f - min(abs(progress), 1f) * 0.5f
-                        }
-                        .verticalScroll(rememberScrollState())
-                        .padding(
-                            horizontal = WeezzyTheme.spacing.lg,
-                            vertical = WeezzyTheme.spacing.md,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
-                ) {
-                    notice?.let { NoticeMessage(it) }
-                    ProfilePhotoGallery(profile)
-                    Text(
-                        profile.displayName,
-                        style = WeezzyTheme.typography.headlineMedium,
-                        color = WeezzyTheme.colors.onBackground,
-                    )
-                    profile.studyLine().takeIf { it.isNotBlank() }?.let {
-                        Text(
-                            it,
-                            style = WeezzyTheme.typography.bodyMedium,
-                            color = WeezzyTheme.colors.onSurfaceVariant,
-                        )
-                    }
-                    profile.bio?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = WeezzyTheme.typography.bodyLarge)
-                    }
-                    CommonSignals("Общие навыки", card.matchedSkills)
-                    CommonSignals("Общие интересы", card.matchedInterests)
-                    CommonSignals("Общие цели", card.matchedGoals)
-                }
-            }
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(
-                    horizontal = WeezzyTheme.spacing.lg,
-                    vertical = WeezzyTheme.spacing.md,
-                ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.sm),
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xl)) {
-                    WeezzyRoundIconButton(
-                        icon = WeezzyIcons.Pass,
-                        contentDescription = "Не интересно",
-                        onClick = onPass,
-                        kind = WeezzyRoundButtonKind.NEGATIVE,
-                        enabled = !voting,
-                    )
-                    WeezzyRoundIconButton(
-                        icon = WeezzyIcons.Like,
-                        contentDescription = "Познакомиться",
-                        onClick = onLike,
-                        kind = WeezzyRoundButtonKind.POSITIVE,
-                        enabled = !voting,
-                    )
-                }
-                Text(
-                    text = "Свайп в сторону — следующий без ответа",
-                    style = WeezzyTheme.typography.labelMedium,
-                    color = WeezzyTheme.colors.onSurfaceVariant,
-                )
-            }
+                },
+        )
+        Box(
+            modifier = Modifier.fillMaxWidth().heightIn(min = WeezzyRoundButtonSize),
+            contentAlignment = Alignment.Center,
+        ) {
+            FeedCardVote(card.myVote, voting, onLike, onPass, onUndo)
         }
+    }
+}
+
+@Composable
+private fun FeedCardSummary(profile: ProfileResponse, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xs)) {
+        Text(
+            profile.displayName,
+            style = WeezzyTheme.typography.headlineMedium,
+            color = WeezzyTheme.colors.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        profile.studyLine().takeIf { it.isNotBlank() }?.let {
+            Text(
+                it,
+                style = WeezzyTheme.typography.bodyMedium,
+                color = WeezzyTheme.colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        profile.bio?.takeIf { it.isNotBlank() }?.let {
+            Text(
+                it,
+                style = WeezzyTheme.typography.bodyLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            "Подробнее",
+            style = WeezzyTheme.typography.labelLarge,
+            color = WeezzyTheme.colors.primary,
+        )
+    }
+}
+
+@Composable
+private fun FeedCardVote(
+    myVote: ProfileVoteAction?,
+    voting: Boolean,
+    onLike: () -> Unit,
+    onPass: () -> Unit,
+    onUndo: () -> Unit,
+) {
+    if (myVote != null) {
+        WeezzyOutlinedButton(
+            text = if (myVote == ProfileVoteAction.LIKE) "Отменить лайк" else "Отменить отказ",
+            onClick = onUndo,
+            enabled = !voting,
+        )
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xl)) {
+        WeezzyRoundIconButton(
+            icon = WeezzyIcons.Pass,
+            contentDescription = "Не интересно",
+            onClick = onPass,
+            kind = WeezzyRoundButtonKind.NEGATIVE,
+            enabled = !voting,
+        )
+        WeezzyRoundIconButton(
+            icon = WeezzyIcons.Like,
+            contentDescription = "Познакомиться",
+            onClick = onLike,
+            kind = WeezzyRoundButtonKind.POSITIVE,
+            enabled = !voting,
+        )
+    }
+}
+
+@Composable
+private fun FeedCardDetails(card: RecommendationSessionItemResponse, onDismiss: () -> Unit) {
+    val profile = card.profile
+    WeezzyBottomSheet(onDismiss = onDismiss) {
+        Text(profile.displayName, style = WeezzyTheme.typography.headlineMedium)
+        profile.studyLine().takeIf { it.isNotBlank() }?.let {
+            Text(
+                it,
+                style = WeezzyTheme.typography.bodyMedium,
+                color = WeezzyTheme.colors.onSurfaceVariant,
+            )
+        }
+        profile.bio?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = WeezzyTheme.typography.bodyLarge)
+        }
+        CommonSignals("Общие навыки", card.matchedSkills)
+        CommonSignals("Общие интересы", card.matchedInterests)
+        CommonSignals("Общие цели", card.matchedGoals)
     }
 }
 
@@ -425,6 +738,10 @@ private fun NoticeMessage(notice: FeedNotice) {
     WeezzyMessage(
         notice.text,
         kind = if (notice.error) WeezzyMessageKind.ERROR else WeezzyMessageKind.INFO,
+        modifier = Modifier
+            .widthIn(max = 480.dp)
+            .padding(horizontal = WeezzyTheme.spacing.lg, vertical = WeezzyTheme.spacing.sm)
+            .semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
 
@@ -437,6 +754,5 @@ private fun CommonSignals(title: String, names: List<String>) {
     }
 }
 
-private const val SWIPE_DISTANCE_FRACTION = 0.3f
-private const val SWIPE_VELOCITY = 2000f
-private const val SWIPE_ROTATION_DEGREES = 8f
+private const val TAIL_KEY_PREFIX = "tail:"
+private const val SWIPE_THRESHOLD = 0.17f

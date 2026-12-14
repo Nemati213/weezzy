@@ -13,6 +13,12 @@ object ConnectionErrors {
         else -> AppError.Unexpected(error).defaultMessage()
     }
 
+    fun removeVote(error: Throwable): String = when (error) {
+        AppError.Network -> "Нет соединения — решение не отменено. Попробуйте ещё раз"
+        is AppError -> error.defaultMessage()
+        else -> AppError.Unexpected(error).defaultMessage()
+    }
+
     fun profileAction(error: Throwable): String = when {
         error is AppError.Http && error.status == 404 -> PROFILE_UNAVAILABLE
         error is AppError.Http && error.status == 409 -> PROFILE_DELETED

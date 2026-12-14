@@ -27,13 +27,14 @@ import ru.itmo.nemat.weezzy.profile.ProfileResponse
 import ru.itmo.nemat.weezzy.profile.orderedPhotos
 
 @Composable
-fun ProfilePhotoGallery(profile: ProfileResponse) {
+fun ProfilePhotoGallery(
+    profile: ProfileResponse,
+    modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(4f / 5f),
+) {
     val photos = profile.orderedPhotos()
     var index by remember { mutableIntStateOf(0) }
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(4f / 5f)
+        modifier = modifier
             .clip(WeezzyTheme.shapes.large)
             .background(WeezzyTheme.colors.surfaceContainerHigh)
             .pointerInput(photos.size) {

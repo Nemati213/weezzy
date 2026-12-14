@@ -40,6 +40,9 @@ suspend inline fun <T> apiCall(block: () -> T): Result<T> = try {
     Result.failure(e.toAppError())
 }
 
+fun Throwable.isTemporary(): Boolean =
+    this !is AppError.Http || status == 429 || status >= 500
+
 fun AppError.defaultMessage(): String = when (this) {
     AppError.Network -> "Нет соединения с сервером. Проверьте интернет и попробуйте ещё раз"
     is AppError.Http -> when (status) {

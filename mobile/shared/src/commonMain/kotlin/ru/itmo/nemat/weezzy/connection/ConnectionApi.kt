@@ -13,6 +13,10 @@ class ConnectionApi(private val client: HttpClient) {
     suspend fun vote(targetProfileId: String, request: CreateVoteRequest): VoteResponse =
         client.post("api/votes/$targetProfileId") { setBody(request) }.body()
 
+    suspend fun removeVote(targetProfileId: String) {
+        client.delete("api/votes/$targetProfileId")
+    }
+
     suspend fun matches(cursor: String?, limit: Int): MatchPageResponse =
         client.get("api/matches") {
             parameter("limit", limit)
