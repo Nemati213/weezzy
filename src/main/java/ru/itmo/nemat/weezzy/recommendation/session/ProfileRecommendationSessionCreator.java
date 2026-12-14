@@ -55,7 +55,6 @@ public class ProfileRecommendationSessionCreator {
 		int maxEntries = properties.session().maxEntries();
 		List<UUID> ranked = rankingRepository.findRankedProfiles(
 				ownerProfileId,
-				null,
 				maxEntries + 1,
 				filter,
 				now.minus(properties.impressionCooldown())

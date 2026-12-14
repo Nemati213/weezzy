@@ -15,13 +15,6 @@ import java.util.UUID;
 @Repository
 @RequiredArgsConstructor
 public class RecommendationRankingRepository {
-	private static final String CURSOR_MARKER = "/* CURSOR_CONDITION */";
-	private static final String CURSOR_CONDITION = """
-			AND (
-				score < :cursorScore
-				OR (score = :cursorScore AND profile_id > :cursorProfileId)
-			)
-			""";
 	private static final String RANKING_SQL = """
 			WITH candidate_profiles AS (
 				SELECT profile.id
@@ -155,7 +148,6 @@ public class RecommendationRankingRepository {
 				matched_goal_count
 			FROM scored_candidates
 			WHERE score > 0
-				/* CURSOR_CONDITION */
 			ORDER BY score DESC, profile_id ASC
 			LIMIT :queryLimit
 			""";
@@ -165,7 +157,6 @@ public class RecommendationRankingRepository {
 
 	public List<RankedProfileProjection> findRankedProfiles(
 			UUID sourceProfileId,
-			RecommendationCursor cursor,
 			int queryLimit,
 			RecommendationFilter filter,
 			LocalDateTime cooldownThreshold
@@ -173,20 +164,15 @@ public class RecommendationRankingRepository {
 		RecommendationFilter effectiveFilter = filter == null
 				? emptyFilter()
 				: filter;
-		String sql = RANKING_SQL.replace(
-				CURSOR_MARKER,
-				cursor == null ? "" : CURSOR_CONDITION
-		);
 		MapSqlParameterSource params = parameters(
 				sourceProfileId,
-				cursor,
 				queryLimit,
 				effectiveFilter,
 				cooldownThreshold
 		);
 
 		return jdbcTemplate.query(
-				sql,
+				RANKING_SQL,
 				params,
 				DataClassRowMapper.newInstance(RankedProfileProjection.class)
 		);
@@ -194,13 +180,12 @@ public class RecommendationRankingRepository {
 
 	private MapSqlParameterSource parameters(
 			UUID sourceProfileId,
-			RecommendationCursor cursor,
 			int queryLimit,
 			RecommendationFilter filter,
 			LocalDateTime cooldownThreshold
 	) {
 		RecommendationProperties.Weights weights = properties.weights();
-		MapSqlParameterSource params = new MapSqlParameterSource()
+		return new MapSqlParameterSource()
 				.addValue("sourceProfileId", sourceProfileId)
 				.addValue("skillWeight", weights.skill())
 				.addValue("interestWeight", weights.interest())
@@ -231,13 +216,6 @@ public class RecommendationRankingRepository {
 						filter.goalIds(),
 						new UUID(0, 0)
 				));
-
-		if (cursor != null) {
-			params.addValue("cursorScore", cursor.score())
-					.addValue("cursorProfileId", cursor.profileId());
-		}
-
-		return params;
 	}
 
 	private <T> Collection<T> valuesOrSentinel(Collection<T> values, T sentinel) {

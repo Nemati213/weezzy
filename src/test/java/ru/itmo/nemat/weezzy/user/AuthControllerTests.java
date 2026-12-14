@@ -480,12 +480,12 @@ class AuthControllerTests {
 				.andExpect(jsonPath("$.paths['/api/auth/password/reset'].post.security")
 						.doesNotExist())
 				.andExpect(jsonPath(
-						"$.paths['/api/recommendations'].get.security[0].bearerAuth"
+						"$.paths['/api/recommendations/me/sessions'].post.security[0].bearerAuth"
 				).isArray())
 				.andExpect(jsonPath(
 						"$.paths['/api/users/me'].delete.security[0].bearerAuth"
 				).isArray())
-				.andExpect(jsonPath("$.paths['/api/recommendations']").exists());
+				.andExpect(jsonPath("$.paths['/api/recommendations']").doesNotExist());
 	}
 
 	@Test

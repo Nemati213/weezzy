@@ -21,8 +21,6 @@ import ru.itmo.nemat.weezzy.connection.vote.ProfileVoteAction;
 import ru.itmo.nemat.weezzy.connection.vote.ProfileVoteService;
 import ru.itmo.nemat.weezzy.profile.ProfileNotFoundException;
 import ru.itmo.nemat.weezzy.recommendation.InvalidRecommendationCursorException;
-import ru.itmo.nemat.weezzy.recommendation.RecommendationService;
-import ru.itmo.nemat.weezzy.recommendation.dto.ProfileRecommendationResponse;
 import ru.itmo.nemat.weezzy.recommendation.dto.RecommendationSessionItemResponse;
 import ru.itmo.nemat.weezzy.recommendation.dto.RecommendationSessionPageResponse;
 import ru.itmo.nemat.weezzy.recommendation.session.ProfileRecommendationEntry;
@@ -68,8 +66,6 @@ class ProfileRecommendationPageIntegrationTests {
 	private ProfileRecommendationEntryRepository entries;
 	@Autowired
 	private ProfileVoteService votes;
-	@Autowired
-	private RecommendationService legacyFeed;
 	@Autowired
 	private EntityManagerFactory entityManagerFactory;
 	@Autowired
@@ -163,7 +159,7 @@ class ProfileRecommendationPageIntegrationTests {
 	}
 
 	@Test
-	void cardsMatchLegacyFeed() {
+	void cardsContainScoreSignalsAndPhotosWithoutContacts() {
 		List<UUID> people = candidates(3);
 		link(people.get(1), "interest", interest);
 		photo(people.get(0));
@@ -173,12 +169,22 @@ class ProfileRecommendationPageIntegrationTests {
 
 		var page = page(session(20), null);
 
-		List<ProfileRecommendationResponse> legacy = legacyFeed
-				.findRecommendations(viewer, 100, null, null).content();
-		assertThat(legacy).hasSize(3);
-		assertThat(page.items().stream().map(item -> new ProfileRecommendationResponse(
-				item.profile(), item.score(), item.matchedSkills(), item.matchedInterests(),
-				item.matchedGoals(), item.reason())).toList()).isEqualTo(legacy);
+		assertTargets(page, List.of(people.get(2), people.get(1), people.get(0)));
+		assertThat(page.items()).extracting(RecommendationSessionItemResponse::score)
+				.containsExactly(6, 5, 3);
+		assertThat(page.items()).extracting(RecommendationSessionItemResponse::matchedSkills)
+				.containsExactly(
+						List.of(skill.toString(), secondSkill.toString()).stream().sorted().toList(),
+						List.of(skill.toString()),
+						List.of(skill.toString()));
+		assertThat(page.items()).extracting(RecommendationSessionItemResponse::matchedInterests)
+				.containsExactly(List.of(), List.of(interest.toString()), List.of());
+		assertThat(page.items()).extracting(item -> item.reason().scoreBreakdown().skills())
+				.containsExactly(6, 3, 3);
+		assertThat(page.items()).extracting(item -> item.reason().matchedCounts().interests())
+				.containsExactly(0, 1, 0);
+		assertThat(page.items()).extracting(item -> item.profile().photos().size())
+				.containsExactly(0, 0, 1);
 		assertThat(page.items()).extracting(item -> item.profile().telegram())
 				.containsOnlyNulls();
 	}

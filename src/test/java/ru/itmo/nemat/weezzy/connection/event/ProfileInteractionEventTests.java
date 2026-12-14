@@ -15,7 +15,6 @@ import ru.itmo.nemat.weezzy.connection.vote.ProfileVoteAction;
 import ru.itmo.nemat.weezzy.connection.vote.ProfileVoteService;
 import ru.itmo.nemat.weezzy.profile.ProfileService;
 import ru.itmo.nemat.weezzy.profile.dto.CreateProfileRequest;
-import ru.itmo.nemat.weezzy.recommendation.impression.ProfileRecommendationImpressionService;
 
 import java.util.List;
 import java.util.UUID;
@@ -48,9 +47,6 @@ class ProfileInteractionEventTests {
 	private ProfileBlockService blockService;
 
 	@Autowired
-	private ProfileRecommendationImpressionService impressionService;
-
-	@Autowired
 	private ProfileService profileService;
 
 	@DynamicPropertySource
@@ -72,7 +68,6 @@ class ProfileInteractionEventTests {
 		blockService.block(first, second);
 		blockService.unblock(first, second);
 		voteService.vote(first, second, ProfileVoteAction.PASS);
-		impressionService.recordImpressions(first, List.of(second));
 
 		List<ProfileInteractionEvent> events = eventRepository.findAll();
 		assertThat(events)
@@ -84,8 +79,7 @@ class ProfileInteractionEventTests {
 						ProfileInteractionEventType.UNMATCH,
 						ProfileInteractionEventType.BLOCK,
 						ProfileInteractionEventType.UNBLOCK,
-						ProfileInteractionEventType.PASS,
-						ProfileInteractionEventType.RECOMMENDATION_IMPRESSION
+						ProfileInteractionEventType.PASS
 				);
 		assertThat(events)
 				.filteredOn(event -> event.getEventType()

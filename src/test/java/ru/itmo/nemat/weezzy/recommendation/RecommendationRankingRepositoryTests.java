@@ -79,7 +79,6 @@ class RecommendationRankingRepositoryTests {
 		);
 		List<RankedProfileProjection> firstPage = repository.findRankedProfiles(
 				sourceId,
-				null,
 				2,
 				emptyFilter,
 				LocalDateTime.now().minusDays(7)
@@ -94,17 +93,13 @@ class RecommendationRankingRepositoryTests {
 		assertThat(firstPage.getFirst().matchedSkillCount()).isEqualTo(1);
 		assertThat(firstPage.getFirst().matchedInterestCount()).isEqualTo(1);
 
-		RankedProfileProjection last = firstPage.getLast();
-		List<RankedProfileProjection> secondPage = repository.findRankedProfiles(
+		assertThat(repository.findRankedProfiles(
 				sourceId,
-				new RecommendationCursor(last.score(), last.profileId()),
-				2,
+				10,
 				emptyFilter,
 				LocalDateTime.now().minusDays(7)
-		);
-		assertThat(secondPage)
-				.extracting(RankedProfileProjection::profileId)
-				.containsExactly(skillId);
+		)).extracting(RankedProfileProjection::profileId)
+				.containsExactly(combinedId, goalId, skillId);
 
 		RecommendationFilter goalFilter = new RecommendationFilter(
 				null,
@@ -116,7 +111,6 @@ class RecommendationRankingRepositoryTests {
 		);
 		assertThat(repository.findRankedProfiles(
 				sourceId,
-				null,
 				10,
 				goalFilter,
 				LocalDateTime.now().minusDays(7)
@@ -160,7 +154,6 @@ class RecommendationRankingRepositoryTests {
 		long startedAt = System.nanoTime();
 		List<RankedProfileProjection> result = repository.findRankedProfiles(
 				sourceId,
-				null,
 				51,
 				new RecommendationFilter(null, null, null, null, null, null),
 				LocalDateTime.now().minusDays(7)

@@ -24,7 +24,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 import ru.itmo.nemat.weezzy.profile.ProfileNotFoundException;
 import ru.itmo.nemat.weezzy.recommendation.RankedProfileProjection;
-import ru.itmo.nemat.weezzy.recommendation.RecommendationCursor;
 import ru.itmo.nemat.weezzy.recommendation.RecommendationRankingRepository;
 import ru.itmo.nemat.weezzy.recommendation.dto.RecommendationFilter;
 
@@ -140,7 +139,7 @@ class ProfileRecommendationSessionCreationTests {
 		assertThat(saved).extracting(ProfileRecommendationEntry::getTargetProfileId)
 				.containsExactly(bySkillAndGoal, byGoal, tiedBySkill.getFirst(),
 						tiedBySkill.getLast(), byInterest)
-				.containsExactlyElementsOf(legacyFeedOrder());
+				.containsExactlyElementsOf(rankingOrder());
 		assertThat(saved).extracting(ProfileRecommendationEntry::getOrdinal)
 				.containsExactly(0, 1, 2, 3, 4);
 		assertThat(saved).allSatisfy(entry -> {
@@ -271,7 +270,7 @@ class ProfileRecommendationSessionCreationTests {
 		assertThat(repeated.expiresAt()).isEqualTo(original.expiresAt());
 		assertThat(orderOf(repeated)).containsExactly(target);
 		assertThat(sessions.findActiveByOwner(viewer, now)).hasSize(3);
-		verify(ranking, never()).findRankedProfiles(any(), any(), anyInt(), any(), any());
+		verify(ranking, never()).findRankedProfiles(any(), anyInt(), any(), any());
 		verify(writer, never()).insertEntries(any(), anyList());
 		assertThatThrownBy(() -> service.createForProfile(viewer, key, 10, NO_FILTER))
 				.isInstanceOf(ProfileRecommendationSessionConflictException.class);
@@ -361,7 +360,7 @@ class ProfileRecommendationSessionCreationTests {
 			assertThat(limited.snapshotLimited()).isTrue();
 			assertThat(statistics.getEntityLoadCount()).isLessThanOrEqualTo(3);
 			assertThat(statistics.getPrepareStatementCount()).isLessThanOrEqualTo(10);
-			verify(ranking, times(1)).findRankedProfiles(any(), any(), anyInt(), any(), any());
+			verify(ranking, times(1)).findRankedProfiles(any(), anyInt(), any(), any());
 			verify(jdbc, times(2))
 					.batchUpdate(anyString(), any(BatchPreparedStatementSetter.class));
 			assertThat(create(key).snapshotLimited()).isTrue();
@@ -523,19 +522,9 @@ class ProfileRecommendationSessionCreationTests {
 				.map(ProfileRecommendationEntry::getTargetProfileId).toList();
 	}
 
-	private List<UUID> legacyFeedOrder() {
-		List<UUID> order = new ArrayList<>();
-		RecommendationCursor cursor = null;
-		List<RankedProfileProjection> page;
-		do {
-			page = ranking.findRankedProfiles(viewer, cursor, 2, NO_FILTER, now.minusDays(7));
-			page.forEach(ranked -> order.add(ranked.profileId()));
-			if (!page.isEmpty()) {
-				cursor = new RecommendationCursor(
-						page.getLast().score(), page.getLast().profileId());
-			}
-		} while (!page.isEmpty());
-		return order;
+	private List<UUID> rankingOrder() {
+		return ranking.findRankedProfiles(viewer, 100, NO_FILTER, now.minusDays(7)).stream()
+				.map(RankedProfileProjection::profileId).toList();
 	}
 
 	private void setTime(LocalDateTime value) {

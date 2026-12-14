@@ -387,25 +387,6 @@ class PeopleFeedScenarioTests {
 		assertThat(theirs.path("items")).isEmpty();
 	}
 
-	@Test
-	void oldAndNewFeedsShareImpressionHistory() throws Exception {
-		candidates(3);
-		JsonNode legacy = json(mockMvc.perform(viewer.owner().authorize(
-				get("/api/recommendations")).param("limit", "1")).andExpect(status().isOk()));
-		String shownByOldFeed = legacy.path("content").get(0)
-				.path("profile").path("id").asText();
-
-		var page = create(viewer, 20);
-		assertThat(targets(page)).hasSize(2).doesNotContain(shownByOldFeed);
-		show(viewer, page, 0);
-
-		JsonNode rest = json(mockMvc.perform(viewer.owner().authorize(
-				get("/api/recommendations"))).andExpect(status().isOk()));
-		assertThat(rest.path("content")).hasSize(1);
-		assertThat(rest.path("content").get(0).path("profile").path("id").asText())
-				.isEqualTo(target(page, 1));
-	}
-
 	private JsonNode create(TestProfile profile, int pageSize) throws Exception {
 		return json(create(profile, UUID.randomUUID(), pageSize)
 				.andExpect(status().isCreated()));
