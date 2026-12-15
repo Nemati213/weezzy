@@ -30,6 +30,7 @@ import ru.itmo.nemat.weezzy.network.ApiConfig
 import ru.itmo.nemat.weezzy.network.createHttpClient
 import ru.itmo.nemat.weezzy.notification.NotificationApi
 import ru.itmo.nemat.weezzy.notification.NotificationRepository
+import ru.itmo.nemat.weezzy.notification.ui.NotificationsViewModel
 import ru.itmo.nemat.weezzy.onboarding.OnboardingViewModel
 import ru.itmo.nemat.weezzy.profile.ObjectUploader
 import ru.itmo.nemat.weezzy.profile.ProfileApi
@@ -95,6 +96,7 @@ private val notificationModule = module {
     single { NotificationApi(get()) }
     single { NotificationRepository(get()) }
     viewModelOf(::MainTabsViewModel)
+    viewModelOf(::NotificationsViewModel)
 }
 
 private val peopleModule = module {

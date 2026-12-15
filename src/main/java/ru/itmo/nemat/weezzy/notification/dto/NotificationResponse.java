@@ -12,15 +12,26 @@ public record NotificationResponse(
         NotificationType type,
         Map<String, Object> payload,
         LocalDateTime readAt,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        NotificationProfileResponse profile,
+        NotificationTeamResponse team,
+        NotificationLocationResponse location
 ) {
-    public static NotificationResponse from(Notification notification) {
+    public static NotificationResponse from(
+            Notification notification,
+            NotificationProfileResponse profile,
+            NotificationTeamResponse team,
+            NotificationLocationResponse location
+    ) {
         return new NotificationResponse(
                 notification.getId(),
                 notification.getType(),
                 notification.getPayload(),
                 notification.getReadAt(),
-                notification.getCreatedAt()
+                notification.getCreatedAt(),
+                profile,
+                team,
+                location
         );
     }
 }

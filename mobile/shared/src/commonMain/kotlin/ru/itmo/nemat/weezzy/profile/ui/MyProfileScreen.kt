@@ -41,6 +41,7 @@ import ru.itmo.nemat.weezzy.designsystem.WeezzySectionTitle
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTag
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
+import ru.itmo.nemat.weezzy.designsystem.formatBadgeCount
 import ru.itmo.nemat.weezzy.profile.CatalogItem
 import ru.itmo.nemat.weezzy.profile.ProfileErrors
 import ru.itmo.nemat.weezzy.profile.ProfilePhotoResponse
@@ -101,6 +102,8 @@ class MyProfileViewModel(
 
 @Composable
 fun MyProfileScreen(
+    unreadNotifications: Long,
+    onOpenNotifications: () -> Unit,
     onEdit: (ProfileSection) -> Unit,
     onContinueOnboarding: () -> Unit,
     viewModel: MyProfileViewModel = koinViewModel(),
@@ -141,6 +144,11 @@ fun MyProfileScreen(
             WeezzyPrimaryButton(text = "Завершить заполнение", onClick = onContinueOnboarding)
         }
         state.error?.let { WeezzyMessage(it) }
+        WeezzyOutlinedButton(
+            text = formatBadgeCount(unreadNotifications)
+                ?.let { "Уведомления · $it" } ?: "Уведомления",
+            onClick = onOpenNotifications,
+        )
 
         Section("О себе", onEdit = { onEdit(ProfileSection.DETAILS) }) {
             Text(profile.bio.orEmpty(), style = WeezzyTheme.typography.bodyLarge)

@@ -28,6 +28,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import ru.itmo.nemat.weezzy.designsystem.WeezzyBottomBar
 import ru.itmo.nemat.weezzy.designsystem.WeezzyIcons
 import ru.itmo.nemat.weezzy.designsystem.WeezzyNavItem
+import ru.itmo.nemat.weezzy.notification.NotificationReadEvent
 import ru.itmo.nemat.weezzy.notification.NotificationRepository
 import kotlin.reflect.KClass
 import kotlin.time.Duration.Companion.seconds
@@ -56,13 +57,32 @@ class MainTabsViewModel(private val notifications: NotificationRepository) : Vie
     val state: StateFlow<MainTabsUiState> = _state.asStateFlow()
 
     private var polling: Job? = null
+    private var readVersion = 0
+
+    init {
+        viewModelScope.launch {
+            notifications.readEvents.collect { event ->
+                readVersion++
+                _state.update {
+                    val count = when (event) {
+                        NotificationReadEvent.One -> (it.unreadNotifications - 1).coerceAtLeast(0)
+                        NotificationReadEvent.All -> 0
+                    }
+                    it.copy(unreadNotifications = count)
+                }
+            }
+        }
+    }
 
     fun onVisible() {
         if (polling?.isActive == true) return
         polling = viewModelScope.launch {
             while (isActive) {
+                val version = readVersion
                 notifications.unreadCount().onSuccess { count ->
-                    _state.update { it.copy(unreadNotifications = count) }
+                    if (version == readVersion) {
+                        _state.update { it.copy(unreadNotifications = count) }
+                    }
                 }
                 delay(UNREAD_POLL_INTERVAL)
             }
@@ -84,7 +104,7 @@ fun MainTabsScaffold(
     userId: String,
     navController: NavHostController,
     viewModel: MainTabsViewModel = koinViewModel(key = "main-tabs-$userId"),
-    content: @Composable (Modifier) -> Unit,
+    content: @Composable (modifier: Modifier, unreadNotifications: Long) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -106,7 +126,10 @@ fun MainTabsScaffold(
             }
         },
     ) { padding ->
-        content(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding))
+        content(
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            state.unreadNotifications,
+        )
     }
 }
 

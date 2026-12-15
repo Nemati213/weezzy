@@ -53,11 +53,9 @@ public class NotificationController {
 			@AuthenticationPrincipal JwtAuthenticatedUser authenticatedUser,
 			@PathVariable UUID notificationId
 	) {
-		return ResponseEntity.ok(NotificationResponse.from(
-				notificationService.markAsRead(
-						authenticatedUser.id(),
-						notificationId
-				)
+		return ResponseEntity.ok(notificationService.markAsRead(
+				authenticatedUser.id(),
+				notificationId
 		));
 	}
 

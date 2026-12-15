@@ -24,6 +24,7 @@ import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.moderation.ui.ReportScreen
+import ru.itmo.nemat.weezzy.notification.ui.NotificationsScreen
 import ru.itmo.nemat.weezzy.onboarding.OnboardingScreen
 import ru.itmo.nemat.weezzy.profile.ProfileErrors
 import ru.itmo.nemat.weezzy.profile.ProfileRepository
@@ -48,6 +49,9 @@ data class EditSectionRoute(val section: String)
 
 @Serializable
 data object MatchesRoute
+
+@Serializable
+data object NotificationsRoute
 
 @Serializable
 data class UserProfileRoute(val profileId: String, val matched: Boolean = false)
@@ -118,7 +122,7 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
     val navController = rememberNavController()
     val start: Any = if (onboardingRequired) OnboardingRoute else HomeGraph
 
-    MainTabsScaffold(userId = userId, navController = navController) { modifier ->
+    MainTabsScaffold(userId = userId, navController = navController) { modifier, unreadNotifications ->
         NavHost(navController = navController, startDestination = start, modifier = modifier) {
             composable<OnboardingRoute> {
                 OnboardingScreen(
@@ -140,6 +144,14 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
                 composable<MatchesRoute> {
                     MatchesScreen(
                         onOpenProfile = { id -> navController.navigate(UserProfileRoute(id, matched = true)) },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable<NotificationsRoute> {
+                    NotificationsScreen(
+                        onOpenProfile = { id, matched ->
+                            navController.navigate(UserProfileRoute(id, matched))
+                        },
                         onBack = { navController.popBackStack() },
                     )
                 }
@@ -177,6 +189,8 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
                 }
                 composable<MyProfileRoute> {
                     MyProfileScreen(
+                        unreadNotifications = unreadNotifications,
+                        onOpenNotifications = { navController.navigate(NotificationsRoute) },
                         onEdit = { section ->
                             navController.navigate(EditSectionRoute(section.name))
                         },

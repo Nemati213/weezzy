@@ -22,6 +22,7 @@ public class NotificationService {
 	private final UserService userService;
 	private final NotificationCursorCodec cursorCodec;
 	private final NotificationProperties properties;
+	private final NotificationDetailsService detailsService;
 	private final Clock clock;
 
 	@Transactional
@@ -108,9 +109,7 @@ public class NotificationService {
 				: null;
 
 		return new CursorPageResponse<>(
-				page.stream()
-						.map(NotificationResponse::from)
-						.toList(),
+				detailsService.toResponses(userId, page),
 				nextCursor
 		);
 	}
@@ -122,7 +121,7 @@ public class NotificationService {
 	}
 
 	@Transactional
-	public Notification markAsRead(UUID userId, UUID notificationId) {
+	public NotificationResponse markAsRead(UUID userId, UUID notificationId) {
 		userService.findById(userId);
 		Notification notification = repository.findByIdAndRecipientUserId(
 				notificationId,
@@ -133,7 +132,7 @@ public class NotificationService {
 			notification.setReadAt(LocalDateTime.now());
 		}
 
-		return notification;
+		return detailsService.toResponse(userId, notification);
 	}
 
 	@Transactional
