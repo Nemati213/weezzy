@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.itmo.nemat.weezzy.notification.push.PushDeviceService;
 import ru.itmo.nemat.weezzy.security.session.RefreshTokenCodec.GeneratedRefreshToken;
 import ru.itmo.nemat.weezzy.security.session.RefreshTokenCodec.ParsedRefreshToken;
 import ru.itmo.nemat.weezzy.user.AccountAccessService;
@@ -24,6 +25,7 @@ public class AuthSessionService {
 	private final RefreshTokenRepository refreshTokenRepository;
 	private final RefreshTokenCodec refreshTokenCodec;
 	private final AccountAccessService accountAccessService;
+	private final PushDeviceService pushDeviceService;
 
 	@Value("${app.security.session.refresh-token-ttl:P30D}")
 	private Duration refreshTokenTtl;
@@ -133,6 +135,7 @@ public class AuthSessionService {
 				LocalDateTime.now(),
 				reason.name()
 		);
+		pushDeviceService.unregisterAll(userId);
 	}
 
 	private IssuedRefreshToken createRefreshToken(AuthSession session, LocalDateTime now) {

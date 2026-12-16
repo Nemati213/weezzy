@@ -73,6 +73,10 @@ app:
         window: ${PASSWORD_FORGOT_RATE_LIMIT_WINDOW:1h}
   mail:
     from: ${MAIL_FROM}
+  push:
+    provider: ${PUSH_PROVIDER:FCM}
+    fcm:
+      credentials-file: ${FIREBASE_CREDENTIALS_FILE}
 
 management:
   health:

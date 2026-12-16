@@ -446,7 +446,9 @@ class TeamInvitationControllerTests {
 		).orElseThrow();
 		assertThat(notification.getType()).isEqualTo(expectedType);
 		assertThat(notification.getPayload()).containsOnlyKeys("teamId", "invitationId", "positionId", "status");
-		assertThat(eventRepository.findAll()).extracting(OutboxEvent::getStatus)
+		assertThat(eventRepository.findAll())
+				.filteredOn(event -> event.getEventType() != OutboxEventType.NOTIFICATION_CREATED)
+				.extracting(OutboxEvent::getStatus)
 				.containsOnly(OutboxEventStatus.PROCESSED);
 	}
 

@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.itmo.nemat.weezzy.common.dto.CursorPageResponse;
 import ru.itmo.nemat.weezzy.notification.dto.NotificationResponse;
+import ru.itmo.nemat.weezzy.outbox.OutboxEventService;
+import ru.itmo.nemat.weezzy.outbox.payload.NotificationCreatedPayload;
 import ru.itmo.nemat.weezzy.user.UserService;
 
 import java.time.Clock;
@@ -23,6 +25,7 @@ public class NotificationService {
 	private final NotificationCursorCodec cursorCodec;
 	private final NotificationProperties properties;
 	private final NotificationDetailsService detailsService;
+	private final OutboxEventService outboxEventService;
 	private final Clock clock;
 
 	@Transactional
@@ -152,7 +155,18 @@ public class NotificationService {
 		notification.setType(type);
 		notification.setPayload(payload);
 		notification.setSourceEventId(sourceEventId);
-		return repository.save(notification);
+		Notification saved = repository.save(notification);
+		if (sendsPush(type)) {
+			outboxEventService.publish(
+					new NotificationCreatedPayload(saved.getId(), recipientUserId)
+			);
+		}
+		return saved;
+	}
+
+	private static boolean sendsPush(NotificationType type) {
+		return type != NotificationType.ADMIN_SANCTION
+				&& type != NotificationType.ADMIN_SANCTION_REVOKED;
 	}
 
 	private static String pairPayloadKey(NotificationType type) {

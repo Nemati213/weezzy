@@ -30,6 +30,7 @@ import ru.itmo.nemat.weezzy.notification.NotificationType;
 import ru.itmo.nemat.weezzy.outbox.OutboxEventRepository;
 import ru.itmo.nemat.weezzy.outbox.OutboxEventService;
 import ru.itmo.nemat.weezzy.outbox.OutboxEventStatus;
+import ru.itmo.nemat.weezzy.outbox.OutboxEventType;
 import ru.itmo.nemat.weezzy.outbox.payload.TeamInvitationResolvedPayload;
 import ru.itmo.nemat.weezzy.outbox.worker.OutboxEventClaimService;
 import ru.itmo.nemat.weezzy.outbox.worker.OutboxEventProcessor;
@@ -421,8 +422,10 @@ class TeamManagementTests {
 		assertThat(notificationRepository.findAll()).hasSize(2)
 				.extracting(notification -> notification.getType())
 				.containsOnly(NotificationType.TEAM_INVITATION_CANCELLED);
-		assertThat(eventRepository.findAll()).allSatisfy(event ->
-				assertThat(event.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED));
+		assertThat(eventRepository.findAll())
+				.filteredOn(event -> event.getEventType() != OutboxEventType.NOTIFICATION_CREATED)
+				.allSatisfy(event ->
+						assertThat(event.getStatus()).isEqualTo(OutboxEventStatus.PROCESSED));
 	}
 
 	@Test

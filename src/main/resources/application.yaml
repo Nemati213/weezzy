@@ -56,6 +56,13 @@ app:
       max-batches-per-run: ${RECOMMENDATION_CLEANUP_MAX_BATCHES_PER_RUN:20}
   notification:
     pair-dedup-window: ${NOTIFICATION_PAIR_DEDUP_WINDOW:15d}
+  push:
+    provider: ${PUSH_PROVIDER:LOG}
+    ttl: ${PUSH_TTL:1d}
+    max-devices-per-user: ${PUSH_MAX_DEVICES_PER_USER:10}
+    fcm:
+      credentials-file: ${FIREBASE_CREDENTIALS_FILE:}
+      project-id: ${FIREBASE_PROJECT_ID:}
   team-recommendation:
     cleanup:
       enabled: ${TEAM_RECOMMENDATION_CLEANUP_ENABLED:true}
