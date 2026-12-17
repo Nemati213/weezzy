@@ -9,7 +9,7 @@ Weezzy - backend для внутреннего ITMO-сервиса нетвор�
 
 Основные возможности: auth с подтверждением email и refresh rotation, профили с
 фотографиями и signals, рекомендации, votes/matches/blocks, moderation,
-in-app уведомления и email решений о санкциях через outbox, экспресс-обеды,
+in-app и push-уведомления, email решений о санкциях через outbox, экспресс-обеды,
 команды с позициями, объявлениями о наборе, приглашениями и откликами.
 Onboarding контролирует активацию профиля. При удалении аккаунта персональные
 данные удаляются, а обезличенный профиль сохраняется для целостности истории.
@@ -25,6 +25,7 @@ Backend находится в корне репозитория. Мобильн�
 - PostgreSQL 17/pgvector и Flyway;
 - Redis для auth rate limiting и отзыва access-токенов;
 - Spring Mail, AWS SDK и MinIO/S3-compatible storage;
+- FCM HTTP v1 через google-auth-library для push;
 - JUnit 5, Spring Boot Test, MockMvc и Testcontainers.
 
 Локальная инфраструктура:
@@ -247,6 +248,10 @@ docker compose up -d
 
 ### Уведомления
 
+- ПРИОРИТЕТ: push. Backend (этап 7.3) сделан 2026-12-19, не закоммичен — на ревью.
+  Полный suite с V54 пройден 2026-12-19: 1261 тест, без ошибок и пропусков.
+  Клиент 7.4 сделан 2026-12-19 (не закоммичен). Живая проверка 7.5 с FCM пройдена
+  2026-12-20 на телефоне — детали в `mobile/AGENTS.md`, раздел 6.
 - В БД payload хранит только ID, имён и контактов нет. GET списка и PATCH `/read`
   добавляют карточки при чтении (NotificationDetailsService): `profile` (profileId,
   displayName, аватар), `team` (команда и TeamPosition), `location` (корпус обеда).
@@ -254,6 +259,23 @@ docker compose up -d
   (RECEIVED/WITHDRAWN), получатель приглашения (ACCEPTED/DECLINED). Удалённые,
   под санкциями и blocks в любую сторону — null, уведомление остаётся.
   Загрузка пакетная: число SQL на страницу не зависит от числа уведомлений.
+- Push (V54, пакет `notification.push`): устройства — POST/DELETE `/api/devices/me`
+  {token, platform ANDROID|IOS}, 204. Токен уникален и переходит к последнему
+  зарегистрировавшему, до 10 устройств на пользователя (старые удаляются).
+  Отзыв всех сессий (logout-all, сброс пароля, санкция) и удаление аккаунта
+  удаляют устройства.
+- NotificationService.create публикует outbox NOTIFICATION_CREATED (кроме
+  ADMIN_SANCTION/ADMIN_SANCTION_REVOKED — их доставляет email). Обработчик пропускает
+  прочитанные, аккаунты под санкцией и лайк/матч без доступной карточки profile.
+  Текст — PushMessageFactory по карточкам, tag = notificationId (повтор заменяет push
+  на устройстве), data: notificationId, type. UNREGISTERED или 404 удаляет токен,
+  400 — пропуск, остальные ошибки (429/5xx/401) — PushDeliveryException и повтор outbox
+  после попытки на всех устройствах. Исключение откатывает транзакцию, включая удаление
+  протухших токенов: они удалятся при повторе.
+- Отправитель `app.push.provider`: LOG (по умолчанию, лог) или FCM — HTTP v1 через
+  google-auth-library, ключ сервисного аккаунта из FIREBASE_CREDENTIALS_FILE
+  (секрет, не в репозитории), project id из FIREBASE_PROJECT_ID, а если он пуст — из ключа.
+  Production по умолчанию FCM. Android channel_id — `weezzy_notifications`.
 
 ### Санкции и проверки
 
@@ -263,8 +285,8 @@ docker compose up -d
 - Email назначения/отзыва санкций: outbox, SMTP в production, логирование local,
   retry при ошибках, пропуск удалённых адресатов. In-app inbox при бане недоступен.
   Реальный production SMTP ещё не проверен; exactly-once доставки не обещать.
-- Последний полный прогон: 1256 тестов, без ошибок и пропусков
-  (2026-12-16, backend ленты людей готов, этап 10). Нагрузочный volumeTest
+- Последний полный прогон: 1261 тест, без ошибок и пропусков
+  (2026-12-19, backend push, этап 7.3). Нагрузочный volumeTest
   (тег volume) исключён из `test` и запускается `.\gradlew.bat volumeTest`.
   Покрыты API, миграции, rollback/outbox, вместимость и конкурентные вступления.
   Тестовой JVM выделен heap 1 ГБ. Тесты запускать после логического блока,
