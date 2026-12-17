@@ -1,10 +1,12 @@
 package ru.itmo.nemat.weezzy.main
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import ru.itmo.nemat.weezzy.auth.AuthRepository
 import ru.itmo.nemat.weezzy.connection.ui.MatchesScreen
@@ -24,6 +27,7 @@ import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.moderation.ui.ReportScreen
+import ru.itmo.nemat.weezzy.notification.push.PushEvents
 import ru.itmo.nemat.weezzy.notification.ui.NotificationsScreen
 import ru.itmo.nemat.weezzy.onboarding.OnboardingScreen
 import ru.itmo.nemat.weezzy.profile.ProfileErrors
@@ -121,6 +125,16 @@ fun MainRoot(
 private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: () -> Unit) {
     val navController = rememberNavController()
     val start: Any = if (onboardingRequired) OnboardingRoute else HomeGraph
+    val pushEvents = koinInject<PushEvents>()
+    val openNotifications by pushEvents.openNotifications.collectAsStateWithLifecycle()
+
+    LaunchedEffect(openNotifications) {
+        if (!openNotifications) return@LaunchedEffect
+        if (navController.currentDestination?.hasRoute(OnboardingRoute::class) == false) {
+            navController.navigate(NotificationsRoute) { launchSingleTop = true }
+        }
+        pushEvents.onOpenNotificationsHandled()
+    }
 
     MainTabsScaffold(userId = userId, navController = navController) { modifier, unreadNotifications ->
         NavHost(navController = navController, startDestination = start, modifier = modifier) {

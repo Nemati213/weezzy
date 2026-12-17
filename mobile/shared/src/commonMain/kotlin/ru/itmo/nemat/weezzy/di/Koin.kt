@@ -30,6 +30,10 @@ import ru.itmo.nemat.weezzy.network.ApiConfig
 import ru.itmo.nemat.weezzy.network.createHttpClient
 import ru.itmo.nemat.weezzy.notification.NotificationApi
 import ru.itmo.nemat.weezzy.notification.NotificationRepository
+import ru.itmo.nemat.weezzy.notification.push.PushDeviceApi
+import ru.itmo.nemat.weezzy.notification.push.PushDeviceRepository
+import ru.itmo.nemat.weezzy.notification.push.PushEvents
+import ru.itmo.nemat.weezzy.notification.push.PushRegistrar
 import ru.itmo.nemat.weezzy.notification.ui.NotificationsViewModel
 import ru.itmo.nemat.weezzy.onboarding.OnboardingViewModel
 import ru.itmo.nemat.weezzy.profile.ObjectUploader
@@ -72,7 +76,7 @@ private val coreModule = module {
 
 private val authModule = module {
     single { AuthApi(get()) }
-    single { AuthRepository(get(), get(), get()) }
+    single { AuthRepository(get(), get(), get(), get()) }
     viewModelOf(::LoginViewModel)
     viewModelOf(::RegisterViewModel)
     viewModelOf(::ForgotPasswordViewModel)
@@ -95,6 +99,10 @@ private val profileModule = module {
 private val notificationModule = module {
     single { NotificationApi(get()) }
     single { NotificationRepository(get()) }
+    single { PushDeviceApi(get()) }
+    single { PushDeviceRepository(get()) }
+    single { PushEvents() }
+    single { PushRegistrar(get(), get(), get()) }
     viewModelOf(::MainTabsViewModel)
     viewModelOf(::NotificationsViewModel)
 }

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "376468157274",
+    "project_id": "weezzy-13d06",
+    "storage_bucket": "weezzy-13d06.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:376468157274:android:0b0e0d8b74080d68407963",
+        "android_client_info": {
+          "package_name": "ru.itmo.nemat.weezzy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBqgl6ufmZF4n57k-qZA_HlFtYeefqQSLg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

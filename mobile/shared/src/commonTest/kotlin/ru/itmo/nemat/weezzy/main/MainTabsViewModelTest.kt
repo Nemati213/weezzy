@@ -24,7 +24,7 @@ class MainTabsViewModelTest {
         val app = TestApp()
         var count = 3
         app.backend.on(HttpMethod.Get, path) { ok("""{"count":$count}""") }
-        val viewModel = MainTabsViewModel(app.notificationRepository)
+        val viewModel = MainTabsViewModel(app.notificationRepository, app.pushEvents)
         runCurrent()
         assertEquals(0, app.backend.calls(HttpMethod.Get, path).size)
 
@@ -60,7 +60,7 @@ class MainTabsViewModelTest {
         app.backend.on(HttpMethod.Patch, "/api/notifications/me/n1/read", ok(readJson("n1")))
         app.backend.on(HttpMethod.Patch, "/api/notifications/me/n2/read", ok(readJson("n2")))
         app.backend.on(HttpMethod.Patch, "/api/notifications/me/read-all", noContent())
-        val viewModel = MainTabsViewModel(app.notificationRepository)
+        val viewModel = MainTabsViewModel(app.notificationRepository, app.pushEvents)
         viewModel.onVisible()
         runCurrent()
         assertEquals(2L, viewModel.state.value.unreadNotifications)
@@ -86,7 +86,7 @@ class MainTabsViewModelTest {
         app.backend.on(HttpMethod.Get, path, ok("""{"count":4}"""))
         app.backend.on(HttpMethod.Patch, "/api/notifications/me/n1/read", fail(500))
         app.backend.on(HttpMethod.Patch, "/api/notifications/me/read-all", fail(500))
-        val viewModel = MainTabsViewModel(app.notificationRepository)
+        val viewModel = MainTabsViewModel(app.notificationRepository, app.pushEvents)
         viewModel.onVisible()
         runCurrent()
 
@@ -102,7 +102,7 @@ class MainTabsViewModelTest {
     fun repeatedVisibilityDoesNotStartSecondPolling() = runViewModelTest {
         val app = TestApp()
         app.backend.on(HttpMethod.Get, path, ok("""{"count":1}"""))
-        val viewModel = MainTabsViewModel(app.notificationRepository)
+        val viewModel = MainTabsViewModel(app.notificationRepository, app.pushEvents)
 
         viewModel.onVisible()
         viewModel.onVisible()
@@ -116,11 +116,30 @@ class MainTabsViewModelTest {
     }
 
     @Test
+    fun receivedPushRefreshesBadgeWithoutWaitingForPolling() = runViewModelTest {
+        val app = TestApp()
+        var count = 1
+        app.backend.on(HttpMethod.Get, path) { ok("""{"count":$count}""") }
+        val viewModel = MainTabsViewModel(app.notificationRepository, app.pushEvents)
+        viewModel.onVisible()
+        runCurrent()
+        assertEquals(1L, viewModel.state.value.unreadNotifications)
+
+        count = 2
+        app.pushEvents.onMessageReceived()
+        runCurrent()
+
+        assertEquals(2L, viewModel.state.value.unreadNotifications)
+        assertEquals(2, app.backend.calls(HttpMethod.Get, path).size)
+        viewModel.onHidden()
+    }
+
+    @Test
     fun failedRequestKeepsLastCountAndPollingContinues() = runViewModelTest {
         val app = TestApp()
         var response = ok("""{"count":5}""")
         app.backend.on(HttpMethod.Get, path) { response }
-        val viewModel = MainTabsViewModel(app.notificationRepository)
+        val viewModel = MainTabsViewModel(app.notificationRepository, app.pushEvents)
 
         viewModel.onVisible()
         runCurrent()

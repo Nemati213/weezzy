@@ -3,12 +3,14 @@ package ru.itmo.nemat.weezzy.auth
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import ru.itmo.nemat.weezzy.network.apiCall
+import ru.itmo.nemat.weezzy.notification.push.PushRegistrar
 import ru.itmo.nemat.weezzy.network.clearAuthTokens
 
 class AuthRepository(
     private val api: AuthApi,
     private val sessionManager: SessionManager,
     private val client: HttpClient,
+    private val pushRegistrar: PushRegistrar,
 ) {
 
     suspend fun login(email: String, password: String): Result<Unit> = apiCall {
@@ -36,6 +38,7 @@ class AuthRepository(
     suspend fun logout() {
         val session = sessionManager.session()
         if (session != null) {
+            pushRegistrar.unregister()
             try {
                 api.logout(session.refreshToken)
             } catch (e: CancellationException) {

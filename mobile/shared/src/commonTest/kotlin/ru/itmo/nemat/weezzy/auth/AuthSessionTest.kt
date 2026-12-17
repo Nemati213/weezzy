@@ -13,10 +13,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
+import ru.itmo.nemat.weezzy.FakePushTokenProvider
 import ru.itmo.nemat.weezzy.InMemoryTokenStorage
 import ru.itmo.nemat.weezzy.network.ApiConfig
 import ru.itmo.nemat.weezzy.network.AppError
 import ru.itmo.nemat.weezzy.network.createHttpClient
+import ru.itmo.nemat.weezzy.notification.push.PushDeviceApi
+import ru.itmo.nemat.weezzy.notification.push.PushDeviceRepository
+import ru.itmo.nemat.weezzy.notification.push.PushRegistrar
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -82,7 +86,16 @@ class AuthSessionTest {
             ApiConfig("http://test"),
             sessionManager,
         )
-        val repository = AuthRepository(AuthApi(client), sessionManager, client)
+        val repository = AuthRepository(
+            AuthApi(client),
+            sessionManager,
+            client,
+            PushRegistrar(
+                sessionManager,
+                PushDeviceRepository(PushDeviceApi(client)),
+                FakePushTokenProvider(null),
+            ),
+        )
     }
 
     @Test

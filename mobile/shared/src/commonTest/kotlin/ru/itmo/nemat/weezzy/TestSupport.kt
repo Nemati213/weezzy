@@ -9,7 +9,10 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -32,6 +35,12 @@ import ru.itmo.nemat.weezzy.network.ApiConfig
 import ru.itmo.nemat.weezzy.network.createHttpClient
 import ru.itmo.nemat.weezzy.notification.NotificationApi
 import ru.itmo.nemat.weezzy.notification.NotificationRepository
+import ru.itmo.nemat.weezzy.notification.push.PushDeviceApi
+import ru.itmo.nemat.weezzy.notification.push.PushDeviceRepository
+import ru.itmo.nemat.weezzy.notification.push.PushEvents
+import ru.itmo.nemat.weezzy.notification.push.PushPlatform
+import ru.itmo.nemat.weezzy.notification.push.PushRegistrar
+import ru.itmo.nemat.weezzy.notification.push.PushTokenProvider
 import ru.itmo.nemat.weezzy.profile.ObjectUploader
 import ru.itmo.nemat.weezzy.profile.ProfileApi
 import ru.itmo.nemat.weezzy.profile.ProfileRepository
@@ -45,6 +54,24 @@ class InMemoryTokenStorage(var stored: StoredSession? = null) : TokenStorage {
     }
     override suspend fun clear() {
         stored = null
+    }
+}
+
+class FakePushTokenProvider(var token: String? = "fcm-1") : PushTokenProvider {
+    override val platform = PushPlatform.ANDROID
+    var failure: Exception? = null
+    var hang = false
+    var deletions = 0
+
+    override suspend fun currentToken(): String? {
+        if (hang) awaitCancellation()
+        failure?.let { throw it }
+        return token
+    }
+
+    override suspend fun deleteToken() {
+        failure?.let { throw it }
+        deletions++
     }
 }
 
@@ -112,11 +139,19 @@ fun tokensJson(access: String = "a1", refresh: String = "r1") =
     """{"accessToken":"$access","refreshToken":"$refresh","tokenType":"Bearer",""" +
         """"expiresIn":900,"user":$TEST_USER_JSON}"""
 
-class TestApp(val backend: MockBackend = MockBackend(), loggedIn: Boolean = true) {
+class TestApp(
+    val backend: MockBackend = MockBackend(),
+    loggedIn: Boolean = true,
+    pushScope: CoroutineScope = CoroutineScope(Job()),
+) {
     val storage = InMemoryTokenStorage(if (loggedIn) StoredSession("a1", "r1", TEST_USER) else null)
     val sessionManager = SessionManager(storage)
     private val client = createHttpClient(backend.engine, ApiConfig("http://api.test"), sessionManager)
-    val authRepository = AuthRepository(AuthApi(client), sessionManager, client)
+    val pushTokenProvider = FakePushTokenProvider()
+    val pushEvents = PushEvents()
+    val pushDeviceRepository = PushDeviceRepository(PushDeviceApi(client))
+    val pushRegistrar = PushRegistrar(sessionManager, pushDeviceRepository, pushTokenProvider, pushScope)
+    val authRepository = AuthRepository(AuthApi(client), sessionManager, client, pushRegistrar)
     val profileRepository = ProfileRepository(
         ProfileApi(client),
         ObjectUploader(createStorageClient(backend.engine)),

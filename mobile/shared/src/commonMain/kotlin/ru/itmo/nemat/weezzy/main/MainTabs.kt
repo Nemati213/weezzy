@@ -30,6 +30,8 @@ import ru.itmo.nemat.weezzy.designsystem.WeezzyIcons
 import ru.itmo.nemat.weezzy.designsystem.WeezzyNavItem
 import ru.itmo.nemat.weezzy.notification.NotificationReadEvent
 import ru.itmo.nemat.weezzy.notification.NotificationRepository
+import ru.itmo.nemat.weezzy.notification.push.NotificationPermissionRequest
+import ru.itmo.nemat.weezzy.notification.push.PushEvents
 import kotlin.reflect.KClass
 import kotlin.time.Duration.Companion.seconds
 
@@ -51,7 +53,10 @@ enum class MainTab(val route: Any, val routeClass: KClass<*>) {
 
 data class MainTabsUiState(val unreadNotifications: Long = 0)
 
-class MainTabsViewModel(private val notifications: NotificationRepository) : ViewModel() {
+class MainTabsViewModel(
+    private val notifications: NotificationRepository,
+    private val pushEvents: PushEvents,
+) : ViewModel() {
 
     private val _state = MutableStateFlow(MainTabsUiState())
     val state: StateFlow<MainTabsUiState> = _state.asStateFlow()
@@ -72,19 +77,26 @@ class MainTabsViewModel(private val notifications: NotificationRepository) : Vie
                 }
             }
         }
+        viewModelScope.launch {
+            pushEvents.received.collect { launch { loadUnreadCount() } }
+        }
     }
 
     fun onVisible() {
         if (polling?.isActive == true) return
         polling = viewModelScope.launch {
             while (isActive) {
-                val version = readVersion
-                notifications.unreadCount().onSuccess { count ->
-                    if (version == readVersion) {
-                        _state.update { it.copy(unreadNotifications = count) }
-                    }
-                }
+                loadUnreadCount()
                 delay(UNREAD_POLL_INTERVAL)
+            }
+        }
+    }
+
+    private suspend fun loadUnreadCount() {
+        val version = readVersion
+        notifications.unreadCount().onSuccess { count ->
+            if (version == readVersion) {
+                _state.update { it.copy(unreadNotifications = count) }
             }
         }
     }
@@ -113,6 +125,10 @@ fun MainTabsScaffold(
     LifecycleResumeEffect(viewModel) {
         viewModel.onVisible()
         onPauseOrDispose { viewModel.onHidden() }
+    }
+
+    if (currentTab != null) {
+        NotificationPermissionRequest()
     }
 
     Scaffold(

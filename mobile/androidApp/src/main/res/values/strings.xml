@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Weezzy</string>
+    <string name="notification_channel_id" translatable="false">weezzy_notifications</string>
+    <string name="notification_channel_name">Уведомления</string>
 </resources>
