@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 334 74" fill="#121210">
+  <title>weezzy</title>
+  <defs>
+    <path id="e" fill-rule="evenodd" d="M52 32H19c0 5 3 8 8 8 4 0 6-1 7-4h18c-2 10-12 16-26 16C10 52 0 43 0 26S11 0 27 0c18 0 27 12 25 32ZM19 21h15c0-5-3-8-7-8-5 0-8 3-8 8Z"/>
+    <path id="z" d="M0 0h46v13L24 35h22v15H-1V37l22-22H0Z"/>
+  </defs>
+  <g transform="translate(11 2) skewX(-9)">
+    <path d="M0 1h19l2 28L28 1h18l3 28 6-28h18L57 51H37l-3-25-7 25H7Z"/>
+    <use href="#e" x="68"/><use href="#e" x="120"/>
+    <use href="#z" x="173" y="1"/><use href="#z" x="221" y="1"/>
+    <path d="M268 1h20l5 29 9-29h20l-23 56c-4 10-11 13-22 13h-12V56h9c5 0 7-2 7-5Z"/>
+  </g>
+</svg>
