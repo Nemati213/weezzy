@@ -1,5 +1,6 @@
 package ru.itmo.nemat.weezzy.main
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -132,6 +133,7 @@ fun MainTabsScaffold(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0),
         bottomBar = {
             if (currentTab != null) {
                 WeezzyBottomBar(

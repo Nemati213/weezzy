@@ -114,7 +114,7 @@ class PeopleFeedViewModelTest {
 
     private fun PeopleFeedViewModel.undoCurrent() = undoVote(currentEntry())
 
-    private fun TestScope.show(viewModel: PeopleFeedViewModel, millis: Long = 1_001) {
+    private fun TestScope.show(viewModel: PeopleFeedViewModel, millis: Long = 501) {
         viewModel.onCardVisible(viewModel.state.value.currentEntryId)
         advanceTimeBy(millis)
         runCurrent()
@@ -336,6 +336,55 @@ class PeopleFeedViewModelTest {
         assertEquals("p7", viewModel.currentId())
         assertEquals(2, feed.creations().size)
         assertNotEquals(feed.creations()[0].body, feed.creations()[1].body)
+    }
+
+    @Test
+    fun emptyRefreshKeepsLoadedCards() = runViewModelTest {
+        val feed = Feed(people(1..2))
+        val viewModel = feed.viewModel()
+        advanceUntilIdle()
+        viewModel.next()
+        viewModel.next()
+        advanceUntilIdle()
+
+        feed.pages = listOf(emptyList())
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals("s1", state.sessionId)
+        assertEquals(listOf("p1", "p2"), viewModel.ids())
+        assertTrue(state.exhausted)
+        assertEquals(FeedNotice(PeopleFeedViewModel.NO_NEW_PEOPLE, false), state.notice)
+        viewModel.previous()
+        assertEquals("p2", viewModel.currentId())
+        assertNull(viewModel.state.value.notice)
+    }
+
+    @Test
+    fun failedRefreshKeepsCardsAndRetriesWithSameKey() = runViewModelTest {
+        val feed = Feed(people(1..2))
+        val viewModel = feed.viewModel()
+        advanceUntilIdle()
+        viewModel.next()
+        viewModel.next()
+        advanceUntilIdle()
+
+        feed.create = { throw IOException("offline") }
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf("p1", "p2"), viewModel.ids())
+        assertTrue(viewModel.state.value.exhausted)
+        assertEquals(true, viewModel.state.value.notice?.error)
+
+        feed.create = null
+        feed.pages = listOf(people(7..8))
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals("p7", viewModel.currentId())
+        assertEquals(listOf("p7", "p8"), viewModel.ids())
+        assertEquals(feed.creations()[1].body, feed.creations()[2].body)
     }
 
     @Test
@@ -667,14 +716,14 @@ class PeopleFeedViewModelTest {
     }
 
     @Test
-    fun impressionNeedsOneContinuousSecond() = runViewModelTest {
+    fun impressionNeedsHalfSecondInARow() = runViewModelTest {
         val feed = Feed(people(1..5))
         val viewModel = feed.viewModel()
         advanceUntilIdle()
 
-        show(viewModel, millis = 900)
+        show(viewModel, millis = 450)
         viewModel.onCardVisible(null)
-        show(viewModel, millis = 900)
+        show(viewModel, millis = 450)
         viewModel.onCardVisible(null)
         viewModel.onScreenHidden()
         advanceUntilIdle()

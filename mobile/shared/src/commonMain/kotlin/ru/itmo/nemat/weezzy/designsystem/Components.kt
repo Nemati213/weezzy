@@ -1,15 +1,18 @@
 package ru.itmo.nemat.weezzy.designsystem
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -21,18 +24,20 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,8 +47,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -83,6 +92,88 @@ fun WeezzyScreen(
 }
 
 @Composable
+fun WeezzyFormScreen(
+    modifier: Modifier = Modifier,
+    navigation: @Composable () -> Unit = {},
+    action: @Composable () -> Unit = {},
+    bottom: @Composable ColumnScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val edge = WeezzyTheme.spacing.sm + WeezzyTheme.spacing.xs
+    Box(
+        modifier = modifier.fillMaxSize().safeDrawingPadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(modifier = Modifier.widthIn(max = 480.dp).fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = edge),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                navigation()
+                Box(modifier = Modifier.weight(1f))
+                action()
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = WeezzyTheme.spacing.lg,
+                        end = WeezzyTheme.spacing.lg,
+                        top = WeezzyTheme.spacing.md,
+                        bottom = WeezzyTheme.spacing.lg,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
+                content = content,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = WeezzyTheme.spacing.lg,
+                        end = WeezzyTheme.spacing.lg,
+                        bottom = WeezzyTheme.spacing.md,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.sm),
+                content = bottom,
+            )
+        }
+    }
+}
+
+@Composable
+fun WeezzyProgressBar(progress: Float, modifier: Modifier = Modifier) {
+    LinearProgressIndicator(
+        progress = { progress.coerceIn(0f, 1f) },
+        modifier = modifier.fillMaxWidth(),
+        color = WeezzyTheme.colors.primary,
+        trackColor = WeezzyTheme.colors.surfaceContainerHigh,
+        strokeCap = StrokeCap.Round,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+    )
+}
+
+@Composable
+fun WeezzyLink(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    WeezzyTextButton(
+        text = text,
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.offset(x = -(WeezzyTheme.spacing.sm + WeezzyTheme.spacing.xs)),
+    )
+}
+
+@Composable
 fun WeezzyHeader(title: String, subtitle: String? = null) {
     Column(
         modifier = Modifier.padding(bottom = WeezzyTheme.spacing.sm),
@@ -103,6 +194,8 @@ fun WeezzyHeader(title: String, subtitle: String? = null) {
     }
 }
 
+private val WeezzyButtonHeight = 54.dp
+
 @Composable
 fun WeezzyPrimaryButton(
     text: String,
@@ -114,8 +207,8 @@ fun WeezzyPrimaryButton(
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        shape = WeezzyTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
+        shape = WeezzyTheme.shapes.large,
+        modifier = modifier.fillMaxWidth().heightIn(min = WeezzyButtonHeight),
     ) {
         if (loading) {
             CircularProgressIndicator(
@@ -136,7 +229,12 @@ fun WeezzyTextButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    TextButton(onClick = onClick, enabled = enabled, modifier = modifier) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        colors = ButtonDefaults.textButtonColors(contentColor = WeezzyTheme.colors.tertiary),
+    ) {
         Text(text, textAlign = TextAlign.Center)
     }
 }
@@ -166,7 +264,7 @@ fun WeezzyTextField(
         WeezzyFieldType.TEXT -> null
     }
 
-    OutlinedTextField(
+    TextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
@@ -183,6 +281,18 @@ fun WeezzyTextField(
         singleLine = singleLine,
         isError = error != null,
         shape = WeezzyTheme.shapes.medium,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = WeezzyTheme.colors.surfaceContainerHigh,
+            unfocusedContainerColor = WeezzyTheme.colors.surfaceContainerHigh,
+            disabledContainerColor = WeezzyTheme.colors.surfaceContainerHigh,
+            errorContainerColor = WeezzyTheme.colors.surfaceContainerHigh,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent,
+            focusedLabelColor = WeezzyTheme.colors.onSurfaceVariant,
+            cursorColor = WeezzyTheme.colors.onSurface,
+        ),
         supportingText = (error ?: supportingText)?.let { text -> { Text(text) } },
         visualTransformation = if (isPassword && !passwordVisible) {
             PasswordVisualTransformation()
@@ -191,7 +301,12 @@ fun WeezzyTextField(
         },
         trailingIcon = if (isPassword) {
             {
-                TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                TextButton(
+                    onClick = { passwordVisible = !passwordVisible },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = WeezzyTheme.colors.tertiary,
+                    ),
+                ) {
                     Text(if (passwordVisible) "Скрыть" else "Показать")
                 }
             }
@@ -223,7 +338,7 @@ fun WeezzyMessage(
         WeezzyMessageKind.ERROR ->
             WeezzyTheme.colors.errorContainer to WeezzyTheme.colors.onErrorContainer
         WeezzyMessageKind.INFO ->
-            WeezzyTheme.colors.secondaryContainer to WeezzyTheme.colors.onSecondaryContainer
+            WeezzyTheme.colors.surfaceContainerHigh to WeezzyTheme.colors.onSurface
         WeezzyMessageKind.SUCCESS ->
             WeezzyTheme.colors.primaryContainer to WeezzyTheme.colors.onPrimaryContainer
     }
@@ -274,8 +389,15 @@ fun WeezzyChip(
         selected = selected,
         onClick = onClick,
         enabled = enabled,
-        label = { Text(text) },
-        shape = WeezzyTheme.shapes.small,
+        label = { Text(text, style = WeezzyTheme.typography.bodyMedium) },
+        shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = WeezzyTheme.colors.surfaceContainerHigh,
+            labelColor = WeezzyTheme.colors.onSurface,
+            selectedContainerColor = WeezzyTheme.colors.primary,
+            selectedLabelColor = WeezzyTheme.colors.onPrimary,
+        ),
+        border = null,
     )
 }
 
@@ -284,11 +406,11 @@ fun WeezzyTag(text: String) {
     Surface(
         color = WeezzyTheme.colors.secondaryContainer,
         contentColor = WeezzyTheme.colors.onSecondaryContainer,
-        shape = WeezzyTheme.shapes.small,
+        shape = CircleShape,
     ) {
         Text(
             text = text,
-            style = WeezzyTheme.typography.labelLarge,
+            style = WeezzyTheme.typography.bodyMedium,
             modifier = Modifier.padding(
                 horizontal = WeezzyTheme.spacing.md - WeezzyTheme.spacing.xs,
                 vertical = WeezzyTheme.spacing.xs + 2.dp,
@@ -298,20 +420,91 @@ fun WeezzyTag(text: String) {
 }
 
 @Composable
-fun WeezzyOutlinedButton(
+fun WeezzySecondaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    OutlinedButton(
+    Button(
         onClick = onClick,
         enabled = enabled,
-        shape = WeezzyTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
+        shape = WeezzyTheme.shapes.large,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = WeezzyTheme.colors.surfaceContainerHigh,
+            contentColor = WeezzyTheme.colors.onSurface,
+        ),
+        modifier = modifier.fillMaxWidth().heightIn(min = WeezzyButtonHeight),
     ) {
         Text(text)
     }
+}
+
+@Composable
+fun WeezzyListRow(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+    showArrow: Boolean = true,
+) {
+    val alpha = if (enabled) 1f else 0.38f
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f).padding(vertical = WeezzyTheme.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xs),
+        ) {
+            Text(
+                text = title,
+                style = WeezzyTheme.typography.titleSmall,
+                color = if (destructive) {
+                    WeezzyTheme.colors.error
+                } else {
+                    WeezzyTheme.colors.onBackground
+                }.copy(alpha = alpha),
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = WeezzyTheme.typography.bodyMedium,
+                    color = WeezzyTheme.colors.onSurfaceVariant.copy(alpha = alpha),
+                )
+            }
+        }
+        if (showArrow) {
+            Icon(
+                WeezzyIcons.Forward,
+                contentDescription = null,
+                tint = WeezzyTheme.colors.onBackground.copy(alpha = 0.6f * alpha),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun WeezzyBackButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = WeezzyTheme.colors.onBackground,
+) {
+    WeezzyIconButton(
+        WeezzyIcons.Back,
+        contentDescription = "Назад",
+        onClick = onClick,
+        modifier = modifier,
+        tint = tint,
+        iconSize = 24.dp,
+    )
 }
 
 @Composable
@@ -321,36 +514,50 @@ fun WeezzyLoading(modifier: Modifier = Modifier) {
     }
 }
 
-enum class WeezzyRoundButtonKind { POSITIVE, NEGATIVE }
-
-val WeezzyRoundButtonSize = 72.dp
-
 @Composable
-fun WeezzyRoundIconButton(
+fun WeezzyIconButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
-    kind: WeezzyRoundButtonKind,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    tint: Color = WeezzyTheme.colors.onBackground,
+    iconSize: Dp = 28.dp,
 ) {
-    val (container, content) = when (kind) {
-        WeezzyRoundButtonKind.POSITIVE ->
-            WeezzyTheme.colors.primary to WeezzyTheme.colors.onPrimary
-        WeezzyRoundButtonKind.NEGATIVE ->
-            WeezzyTheme.colors.surfaceContainerHigh to WeezzyTheme.colors.error
+    IconButton(onClick = onClick, enabled = enabled, modifier = modifier.size(48.dp)) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) tint else tint.copy(alpha = 0.38f),
+            modifier = Modifier.size(iconSize),
+        )
     }
-    FilledIconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.size(WeezzyRoundButtonSize),
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = container,
-            contentColor = content,
-        ),
-    ) {
-        Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(32.dp))
-    }
+}
+
+@Composable
+fun WeezzyLogo(
+    modifier: Modifier = Modifier,
+    tint: Color = WeezzyTheme.colors.onBackground,
+) {
+    Icon(WeezzyIcons.Logo, contentDescription = "weezzy", tint = tint, modifier = modifier)
+}
+
+@Composable
+fun WeezzyPhotoScrim(modifier: Modifier = Modifier) {
+    val photo = WeezzyTheme.photo
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    0f to photo.scrimLight,
+                    0.16f to Color.Transparent,
+                    0.5f to Color.Transparent,
+                    0.63f to photo.scrimLight,
+                    1f to photo.scrimStrong,
+                ),
+            ),
+    )
 }
 
 @Composable
@@ -389,20 +596,30 @@ fun WeezzyConfirmDialog(
             TextButton(onClick = onConfirm) {
                 Text(
                     confirmText,
-                    color = if (destructive) WeezzyTheme.colors.error else WeezzyTheme.colors.primary,
+                    color = if (destructive) WeezzyTheme.colors.error else WeezzyTheme.colors.tertiary,
                 )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
+            TextButton(onClick = onDismiss) {
+                Text("Отмена", color = WeezzyTheme.colors.onSurfaceVariant)
+            }
         },
+        shape = WeezzyTheme.shapes.extraLarge,
+        containerColor = WeezzyTheme.colors.surfaceContainer,
+        titleContentColor = WeezzyTheme.colors.onSurface,
+        textContentColor = WeezzyTheme.colors.onSurfaceVariant,
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeezzyBottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = WeezzyTheme.colors.surfaceContainer,
+        contentColor = WeezzyTheme.colors.onSurface,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -19,8 +19,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
 import ru.itmo.nemat.weezzy.profile.ProfileResponse
@@ -30,12 +33,14 @@ import ru.itmo.nemat.weezzy.profile.orderedPhotos
 fun ProfilePhotoGallery(
     profile: ProfileResponse,
     modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(4f / 5f),
+    shape: Shape = WeezzyTheme.shapes.large,
+    indicatorTopPadding: Dp = 0.dp,
 ) {
     val photos = profile.orderedPhotos()
     var index by remember { mutableIntStateOf(0) }
     Box(
         modifier = modifier
-            .clip(WeezzyTheme.shapes.large)
+            .clip(shape)
             .background(WeezzyTheme.colors.surfaceContainerHigh)
             .pointerInput(photos.size) {
                 detectTapGestures { tap ->
@@ -60,7 +65,8 @@ fun ProfilePhotoGallery(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .padding(WeezzyTheme.spacing.sm),
+                    .padding(WeezzyTheme.spacing.sm)
+                    .padding(top = indicatorTopPadding),
                 horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xs),
             ) {
                 repeat(photos.size) { position ->
@@ -71,9 +77,9 @@ fun ProfilePhotoGallery(
                             .clip(CircleShape)
                             .background(
                                 if (position == index) {
-                                    WeezzyTheme.colors.primary
+                                    WeezzyTheme.photo.content
                                 } else {
-                                    WeezzyTheme.colors.surfaceContainer
+                                    WeezzyTheme.photo.inactive
                                 }
                             ),
                     )

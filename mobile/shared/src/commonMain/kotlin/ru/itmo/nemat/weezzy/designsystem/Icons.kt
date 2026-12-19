@@ -1,7 +1,10 @@
 package ru.itmo.nemat.weezzy.designsystem
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
@@ -10,64 +13,149 @@ object WeezzyIcons {
     val People: ImageVector by lazy {
         icon(
             "People",
-            "M12,12c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4z" +
-                "M12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z",
+            "M7,6h7a4,4 0 0 1 4,4v7a4,4 0 0 1 -4,4h-7a4,4 0 0 1 -4,-4v-7a4,4 0 0 1 4,-4z" +
+                "M7,3h10a4,4 0 0 1 4,4v10" +
+                "M8.4,12a2.1,2.1 0 1 0 4.2,0a2.1,2.1 0 1 0 -4.2,0z" +
+                "M6.5,18c1,-3 7,-3 8,0",
         )
     }
 
     val Teams: ImageVector by lazy {
         icon(
             "Teams",
-            "M16,11c1.66,0 2.99,-1.34 2.99,-3S17.66,5 16,5c-1.66,0 -3,1.34 -3,3s1.34,3 3,3z" +
-                "M8,11c1.66,0 2.99,-1.34 2.99,-3S9.66,5 8,5C6.34,5 5,6.34 5,8s1.34,3 3,3z" +
-                "M8,13c-2.33,0 -7,1.17 -7,3.5L1,19h14v-2.5c0,-2.33 -4.67,-3.5 -7,-3.5z" +
-                "M16,13c-0.29,0 -0.62,0.02 -0.97,0.05 1.16,0.84 1.97,1.97 1.97,3.45L17,19h6" +
-                "v-2.5c0,-2.33 -4.67,-3.5 -7,-3.5z",
+            "M6,8a4,4 0 1 0 8,0a4,4 0 1 0 -8,0z" +
+                "M2.5,20c0,-3.4 3.4,-5.4 7.5,-5.4s7.5,2 7.5,5.4z" +
+                "M16.5,4.5a3.7,3.7 0 0 1 0,7.1" +
+                "M19,15c2,0.9 2.8,2.5 2.8,4.7",
         )
     }
 
     val Lunch: ImageVector by lazy {
         icon(
             "Lunch",
-            "M11,9L9,9L9,2L7,2v7L5,9L5,2L3,2v7c0,2.12 1.66,3.84 3.75,3.97L6.75,22h2.5v-9.03" +
-                "C11.34,12.84 13,11.12 13,9L13,2h-2v7z" +
-                "M16,6v8h2.5v8L21,22L21,2c-2.76,0 -5,2.24 -5,4z",
+            "M2,11h20a10.5,10 0 0 1 -20,0z" +
+                "M6,11l1,-8" +
+                "M10.5,11L14,3" +
+                "M5,7h7",
         )
     }
 
     val Profile: ImageVector by lazy {
         icon(
             "Profile",
-            "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2z" +
-                "M12,5c1.66,0 3,1.34 3,3s-1.34,3 -3,3 -3,-1.34 -3,-3 1.34,-3 3,-3z" +
-                "M12,19.2c-2.5,0 -4.71,-1.28 -6,-3.22 0.03,-1.99 4,-3.08 6,-3.08 " +
-                "1.99,0 5.97,1.09 6,3.08 -1.29,1.94 -3.5,3.22 -6,3.22z",
+            "M7.7,7.5a4.3,4.3 0 1 0 8.6,0a4.3,4.3 0 1 0 -8.6,0z" +
+                "M4,20.7c0,-4 3.4,-6 8,-6s8,2 8,6z",
         )
     }
 
     val Like: ImageVector by lazy {
         icon(
             "Like",
-            "M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3" +
-                "c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5" +
-                "c0,3.78 -3.4,6.86 -8.55,11.54L12,21.35z",
+            "M12,20.8L4,13c-5.8,-6 2.6,-14 8,-7.5 5.4,-6.5 13.8,1.5 8,7.5z",
         )
     }
 
     val Pass: ImageVector by lazy {
+        icon("Pass", "M5,5l14,14M19,5L5,19")
+    }
+
+    val Undo: ImageVector by lazy {
+        icon("Undo", "M4,4v6h6M4,10a8.3,8.3 0 1 1 1,7")
+    }
+
+    val Forward: ImageVector by lazy {
+        icon("Forward", "M9,6l6,6 -6,6")
+    }
+
+    val Back: ImageVector by lazy {
+        icon("Back", "M10,5l-7,7 7,7M3,12h18")
+    }
+
+    val Matches: ImageVector by lazy {
         icon(
-            "Pass",
-            "M16.5,3c-0.96,0 -1.9,0.25 -2.73,0.69L12,9h3l-3,10 1,-9h-3l1.54,-5.39" +
-                "C10.47,3.61 9.01,3 7.5,3 4.42,3 2,5.42 2,8.5c0,4.13 4.16,7.18 10,12.5" +
-                "c5.47,-4.94 10,-8.26 10,-12.5C22,5.42 19.58,3 16.5,3z",
+            "Matches",
+            "M21.5,11.6a9.3,9.3 0 0 1 -9.5,9.1c-1.6,0 -3,-0.3 -4.4,-1L2,21l1.5,-5" +
+                "A9.1,9.1 0 0 1 2.4,11.6a9.6,9.2 0 0 1 19.1,0z",
+            "M8,11.8h0.1M12,11.8h0.1M16,11.8h0.1" to 2.65f,
         )
     }
 
-    private fun icon(name: String, pathData: String): ImageVector = ImageVector.Builder(
+    val Logo: ImageVector by lazy {
+        val letterE = PathFillType.EvenOdd
+        ImageVector.Builder(
+            name = "Logo",
+            defaultWidth = 90.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 334f,
+            viewportHeight = 74f,
+        ).apply {
+            logoPath(
+                "M10.84,3L29.84,3L27.41,31L38.84,3L56.84,3L55.41,31L65.84,3L83.84,3" +
+                    "L59.92,53L39.92,53L40.88,28L29.92,53L9.92,53Z",
+            )
+            logoPath(
+                "M125.93,34L92.93,34C92.14,39 94.66,42 99.66,42C103.66,42 105.82,41 107.3,38" +
+                    "L125.3,38C121.71,48 110.76,54 96.76,54C80.76,54 72.19,45 74.88,28" +
+                    "C77.57,11 90,2 106,2C124,2 131.1,14 125.93,34Z" +
+                    "M94.67,23L109.67,23C110.47,18 107.94,15 103.94,15C98.94,15 95.47,18 94.67,23Z",
+                letterE,
+            )
+            logoPath(
+                "M177.93,34L144.93,34C144.14,39 146.66,42 151.66,42C155.66,42 157.82,41 159.3,38" +
+                    "L177.3,38C173.71,48 162.76,54 148.76,54C132.76,54 124.19,45 126.88,28" +
+                    "C129.57,11 142,2 158,2C176,2 183.1,14 177.93,34Z" +
+                    "M146.67,23L161.67,23C162.47,18 159.94,15 155.94,15C150.94,15 147.47,18 146.67,23Z",
+                letterE,
+            )
+            logoPath(
+                "M183.84,3L229.84,3L227.78,16L202.3,38L224.3,38L221.92,53L174.92,53" +
+                    "L176.98,40L202.47,18L181.47,18Z",
+            )
+            logoPath(
+                "M231.84,3L277.84,3L275.78,16L250.3,38L272.3,38L269.92,53L222.92,53" +
+                    "L224.98,40L250.47,18L229.47,18Z",
+            )
+            logoPath(
+                "M278.84,3L298.84,3L299.25,32L312.84,3L332.84,3L300.97,59" +
+                    "C295.39,69 287.91,72 276.91,72L264.91,72L267.13,58L276.13,58" +
+                    "C281.13,58 283.45,56 283.92,53Z",
+            )
+        }.build()
+    }
+
+    private fun ImageVector.Builder.logoPath(
+        pathData: String,
+        fillType: PathFillType = PathFillType.NonZero,
+    ) {
+        addPath(
+            pathData = addPathNodes(pathData),
+            pathFillType = fillType,
+            fill = SolidColor(Color.Black),
+        )
+    }
+
+    private fun icon(
+        name: String,
+        pathData: String,
+        vararg extraPaths: Pair<String, Float>,
+    ): ImageVector = ImageVector.Builder(
         name = name,
         defaultWidth = 24.dp,
         defaultHeight = 24.dp,
         viewportWidth = 24f,
         viewportHeight = 24f,
-    ).addPath(pathData = addPathNodes(pathData), fill = SolidColor(Color.Black)).build()
+    ).apply {
+        (listOf(pathData to ICON_STROKE) + extraPaths).forEach { (data, width) ->
+            addPath(
+                pathData = addPathNodes(data),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = width,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+    }.build()
+
+    private const val ICON_STROKE = 1.85f
 }

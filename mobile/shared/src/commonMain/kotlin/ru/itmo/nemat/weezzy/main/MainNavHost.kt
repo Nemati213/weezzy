@@ -205,6 +205,7 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
                     MyProfileScreen(
                         unreadNotifications = unreadNotifications,
                         onOpenNotifications = { navController.navigate(NotificationsRoute) },
+                        onOpenMatches = { navController.navigate(MatchesRoute) },
                         onEdit = { section ->
                             navController.navigate(EditSectionRoute(section.name))
                         },

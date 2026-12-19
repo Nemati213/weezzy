@@ -1,26 +1,20 @@
 package ru.itmo.nemat.weezzy.profile.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,24 +25,23 @@ import org.koin.compose.viewmodel.koinViewModel
 import ru.itmo.nemat.weezzy.auth.AuthRepository
 import ru.itmo.nemat.weezzy.designsystem.WeezzyChipGroup
 import ru.itmo.nemat.weezzy.designsystem.WeezzyHeader
+import ru.itmo.nemat.weezzy.designsystem.WeezzyListRow
 import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessageKind
-import ru.itmo.nemat.weezzy.designsystem.WeezzyOutlinedButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
-import ru.itmo.nemat.weezzy.designsystem.WeezzySectionTitle
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTag
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
 import ru.itmo.nemat.weezzy.designsystem.formatBadgeCount
 import ru.itmo.nemat.weezzy.profile.CatalogItem
 import ru.itmo.nemat.weezzy.profile.ProfileErrors
-import ru.itmo.nemat.weezzy.profile.ProfilePhotoResponse
 import ru.itmo.nemat.weezzy.profile.ProfileRepository
 import ru.itmo.nemat.weezzy.profile.ProfileResponse
 import ru.itmo.nemat.weezzy.profile.ProfileStatus
 import ru.itmo.nemat.weezzy.profile.SignalKind
+import ru.itmo.nemat.weezzy.profile.studyLine
 
 enum class ProfileSection { DETAILS, PHOTOS, SKILLS, INTERESTS, GOALS }
 
@@ -104,6 +97,7 @@ class MyProfileViewModel(
 fun MyProfileScreen(
     unreadNotifications: Long,
     onOpenNotifications: () -> Unit,
+    onOpenMatches: () -> Unit,
     onEdit: (ProfileSection) -> Unit,
     onContinueOnboarding: () -> Unit,
     viewModel: MyProfileViewModel = koinViewModel(),
@@ -127,14 +121,9 @@ fun MyProfileScreen(
     }
 
     WeezzyScreen {
-        PhotoStrip(profile)
         WeezzyHeader(
             title = profile.displayName,
-            subtitle = listOfNotNull(
-                profile.course?.let { "$it курс" },
-                profile.faculty,
-                profile.studyProgram,
-            ).joinToString(" · "),
+            subtitle = profile.studyLine().ifBlank { null },
         )
         if (profile.status != ProfileStatus.ACTIVE) {
             WeezzyMessage(
@@ -144,14 +133,34 @@ fun MyProfileScreen(
             WeezzyPrimaryButton(text = "Завершить заполнение", onClick = onContinueOnboarding)
         }
         state.error?.let { WeezzyMessage(it) }
-        WeezzyOutlinedButton(
-            text = formatBadgeCount(unreadNotifications)
-                ?.let { "Уведомления · $it" } ?: "Уведомления",
-            onClick = onOpenNotifications,
-        )
+        Column {
+            WeezzyListRow(
+                title = "Уведомления",
+                subtitle = formatBadgeCount(unreadNotifications)
+                    ?.let { "Новых: $it" } ?: "Новых нет",
+                onClick = onOpenNotifications,
+            )
+            WeezzyListRow(
+                title = "Матчи",
+                subtitle = "Взаимные знакомства",
+                onClick = onOpenMatches,
+            )
+        }
 
+        Section("Фото", onEdit = { onEdit(ProfileSection.PHOTOS) }) {
+            if (profile.photos.isEmpty()) {
+                MissingValue()
+            } else {
+                ProfilePhotoGallery(profile)
+            }
+        }
         Section("О себе", onEdit = { onEdit(ProfileSection.DETAILS) }) {
-            Text(profile.bio.orEmpty(), style = WeezzyTheme.typography.bodyLarge)
+            val bio = profile.bio?.takeIf { it.isNotBlank() }
+            if (bio == null) {
+                MissingValue()
+            } else {
+                Text(bio, style = WeezzyTheme.typography.bodyLarge)
+            }
             profile.telegram?.takeIf { it.isNotBlank() }?.let {
                 Text(
                     "Telegram: @$it",
@@ -163,42 +172,14 @@ fun MyProfileScreen(
         SignalSection(SignalKind.SKILLS, state, ProfileSection.SKILLS, onEdit)
         SignalSection(SignalKind.INTERESTS, state, ProfileSection.INTERESTS, onEdit)
         SignalSection(SignalKind.GOALS, state, ProfileSection.GOALS, onEdit)
-        WeezzyOutlinedButton(text = "Фото", onClick = { onEdit(ProfileSection.PHOTOS) })
         WeezzyTextButton(
             text = if (state.loggingOut) "Выходим…" else "Выйти из аккаунта",
             onClick = viewModel::logout,
             enabled = !state.loggingOut,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .padding(top = WeezzyTheme.spacing.lg)
+                .offset(x = -(WeezzyTheme.spacing.sm + WeezzyTheme.spacing.xs)),
         )
-    }
-}
-
-@Composable
-private fun PhotoStrip(profile: ProfileResponse) {
-    val photos = profile.photos.sortedWith(
-        compareByDescending<ProfilePhotoResponse> { it.avatar }.thenBy { it.position }
-    )
-    if (photos.isEmpty()) return
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.sm),
-    ) {
-        photos.forEach { photo ->
-            Box(
-                modifier = Modifier
-                    .size(if (photo.avatar) 160.dp else 120.dp)
-                    .clip(WeezzyTheme.shapes.large)
-                    .background(WeezzyTheme.colors.surfaceContainerHigh),
-                contentAlignment = Alignment.Center,
-            ) {
-                AsyncImage(
-                    model = photo.downloadUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(if (photo.avatar) 160.dp else 120.dp),
-                )
-            }
-        }
     }
 }
 
@@ -212,7 +193,7 @@ private fun SignalSection(
     Section(kind.title, onEdit = { onEdit(section) }) {
         val items = state.signals[kind].orEmpty()
         if (items.isEmpty()) {
-            Text("Не указано", color = WeezzyTheme.colors.error)
+            MissingValue()
         } else {
             WeezzyChipGroup {
                 items.sortedBy { it.name.lowercase() }.forEach { WeezzyTag(it.name) }
@@ -222,14 +203,33 @@ private fun SignalSection(
 }
 
 @Composable
+private fun MissingValue() {
+    Text(
+        "Не указано",
+        style = WeezzyTheme.typography.bodyMedium,
+        color = WeezzyTheme.colors.error,
+    )
+}
+
+@Composable
 private fun Section(title: String, onEdit: () -> Unit, content: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        WeezzySectionTitle(title)
-        WeezzyTextButton("Изменить", onClick = onEdit)
+    Column(verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.sm)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                title,
+                style = WeezzyTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            WeezzyTextButton(
+                "Изменить",
+                onClick = onEdit,
+                modifier = Modifier.offset(x = WeezzyTheme.spacing.sm + WeezzyTheme.spacing.xs),
+            )
+        }
+        content()
     }
-    content()
 }

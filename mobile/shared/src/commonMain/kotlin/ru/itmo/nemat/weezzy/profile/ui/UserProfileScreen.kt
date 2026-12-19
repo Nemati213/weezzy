@@ -1,12 +1,31 @@
 package ru.itmo.nemat.weezzy.profile.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -19,15 +38,16 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import ru.itmo.nemat.weezzy.connection.ConnectionErrors
 import ru.itmo.nemat.weezzy.connection.ConnectionRepository
+import ru.itmo.nemat.weezzy.designsystem.WeezzyBackButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyConfirmDialog
 import ru.itmo.nemat.weezzy.designsystem.WeezzyHeader
+import ru.itmo.nemat.weezzy.designsystem.WeezzyListRow
 import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessageKind
-import ru.itmo.nemat.weezzy.designsystem.WeezzyOutlinedButton
+import ru.itmo.nemat.weezzy.designsystem.WeezzyPhotoScrim
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
-import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
 import ru.itmo.nemat.weezzy.network.AppError
 import ru.itmo.nemat.weezzy.profile.ProfileErrors
@@ -153,64 +173,34 @@ fun UserProfileScreen(
             WeezzyLoading()
         } else {
             WeezzyScreen {
+                ScreenBackButton(onBack)
                 WeezzyMessage(state.error ?: ConnectionErrors.PROFILE_UNAVAILABLE)
                 WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::load)
-                WeezzyTextButton("Назад", onClick = onBack, modifier = Modifier.fillMaxWidth())
             }
         }
         return
     }
 
-    WeezzyScreen {
-        WeezzyTextButton("Назад", onClick = onBack)
-        if (profile.deleted) {
+    if (profile.deleted) {
+        WeezzyScreen {
+            ScreenBackButton(onBack)
             WeezzyHeader(title = profile.displayName)
             WeezzyMessage(ConnectionErrors.PROFILE_DELETED, kind = WeezzyMessageKind.INFO)
-            return@WeezzyScreen
         }
-        ProfilePhotoGallery(profile)
-        WeezzyHeader(title = profile.displayName, subtitle = profile.studyLine().ifBlank { null })
-        profile.bio?.takeIf { it.isNotBlank() }?.let {
-            Text(it, style = WeezzyTheme.typography.bodyLarge)
-        }
-        state.actionError?.let { WeezzyMessage(it) }
-        val telegram = profile.telegram
-        if (telegram != null) {
-            Text(
-                "Telegram: @$telegram",
-                style = WeezzyTheme.typography.bodyMedium,
-                color = WeezzyTheme.colors.onSurfaceVariant,
-            )
-            WeezzyPrimaryButton(
-                text = "Написать в Telegram",
-                onClick = { runCatching { uriHandler.openUri(ProfileInput.telegramUrl(telegram)) } },
-            )
-        } else if (!state.matched) {
-            WeezzyMessage(
-                "Telegram станет виден, когда симпатия окажется взаимной",
-                kind = WeezzyMessageKind.INFO,
-            )
-        }
-        if (state.matched) {
-            WeezzyOutlinedButton(
-                text = if (state.running == UserProfileAction.UNMATCH) "Удаляем…" else "Удалить из матчей",
-                onClick = viewModel::requestUnmatch,
-                enabled = state.running == null,
-            )
-        }
-        WeezzyTextButton(
-            text = "Пожаловаться",
-            onClick = { onReport(profile) },
-            enabled = state.running == null,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        WeezzyTextButton(
-            text = if (state.running == UserProfileAction.BLOCK) "Блокируем…" else "Заблокировать",
-            onClick = viewModel::requestBlock,
-            enabled = state.running == null,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        return
     }
+
+    UserProfileContent(
+        profile = profile,
+        state = state,
+        onBack = onBack,
+        onOpenTelegram = { telegram ->
+            runCatching { uriHandler.openUri(ProfileInput.telegramUrl(telegram)) }
+        },
+        onUnmatch = viewModel::requestUnmatch,
+        onReport = { onReport(profile) },
+        onBlock = viewModel::requestBlock,
+    )
 
     when (state.confirming) {
         UserProfileAction.UNMATCH -> WeezzyConfirmDialog(
@@ -234,3 +224,129 @@ fun UserProfileScreen(
         null -> Unit
     }
 }
+
+@Composable
+private fun UserProfileContent(
+    profile: ProfileResponse,
+    state: UserProfileUiState,
+    onBack: () -> Unit,
+    onOpenTelegram: (String) -> Unit,
+    onUnmatch: () -> Unit,
+    onReport: () -> Unit,
+    onBlock: () -> Unit,
+) {
+    val insets = WindowInsets.safeDrawing
+    val topInset = insets.asPaddingValues().calculateTopPadding()
+    val photoShape = WeezzyTheme.shapes.large.copy(
+        topStart = CornerSize(0),
+        topEnd = CornerSize(0),
+    )
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(insets.only(WindowInsetsSides.Bottom)),
+        ) {
+            Box {
+                ProfilePhotoGallery(
+                    profile,
+                    shape = photoShape,
+                    indicatorTopPadding = topInset + BACK_BAR_HEIGHT,
+                )
+                WeezzyPhotoScrim(Modifier.matchParentSize().clip(photoShape))
+            }
+            Column(
+                modifier = Modifier.padding(WeezzyTheme.spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
+            ) {
+                WeezzyHeader(
+                    title = profile.displayName,
+                    subtitle = profile.studyLine().ifBlank { null },
+                )
+                profile.bio?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = WeezzyTheme.typography.bodyLarge)
+                }
+                state.actionError?.let { WeezzyMessage(it) }
+                TelegramBlock(profile.telegram, state.matched, onOpenTelegram)
+                ProfileActions(state, onUnmatch, onReport, onBlock)
+            }
+        }
+        WeezzyBackButton(
+            onClick = onBack,
+            tint = WeezzyTheme.photo.content,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(WeezzyTheme.spacing.xs),
+        )
+    }
+}
+
+@Composable
+private fun TelegramBlock(telegram: String?, matched: Boolean, onOpen: (String) -> Unit) {
+    if (telegram != null) {
+        Text(
+            "Telegram: @$telegram",
+            style = WeezzyTheme.typography.bodyMedium,
+            color = WeezzyTheme.colors.onSurfaceVariant,
+        )
+        WeezzyPrimaryButton(text = "Написать в Telegram", onClick = { onOpen(telegram) })
+    } else if (!matched) {
+        Text(
+            "Telegram станет виден, когда симпатия окажется взаимной",
+            style = WeezzyTheme.typography.bodyMedium,
+            color = WeezzyTheme.colors.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ProfileActions(
+    state: UserProfileUiState,
+    onUnmatch: () -> Unit,
+    onReport: () -> Unit,
+    onBlock: () -> Unit,
+) {
+    val idle = state.running == null
+    Column(modifier = Modifier.padding(top = WeezzyTheme.spacing.sm)) {
+        if (state.matched) {
+            WeezzyListRow(
+                title = if (state.running == UserProfileAction.UNMATCH) {
+                    "Удаляем…"
+                } else {
+                    "Удалить из матчей"
+                },
+                subtitle = "Telegram перестанет быть виден",
+                onClick = onUnmatch,
+                enabled = idle,
+                showArrow = false,
+            )
+        }
+        WeezzyListRow(
+            title = "Пожаловаться",
+            subtitle = "Модераторы рассмотрят жалобу",
+            onClick = onReport,
+            enabled = idle,
+        )
+        WeezzyListRow(
+            title = if (state.running == UserProfileAction.BLOCK) "Блокируем…" else "Заблокировать",
+            subtitle = "Вы больше не увидите друг друга",
+            onClick = onBlock,
+            enabled = idle,
+            destructive = true,
+            showArrow = false,
+        )
+    }
+}
+
+@Composable
+private fun ScreenBackButton(onBack: () -> Unit) {
+    WeezzyBackButton(
+        onClick = onBack,
+        modifier = Modifier.offset(x = -(WeezzyTheme.spacing.sm + WeezzyTheme.spacing.xs)),
+    )
+}
+
+private val BACK_BAR_HEIGHT = 56.dp

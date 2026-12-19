@@ -54,7 +54,7 @@ class FeedImpressions(
     }
 
     companion object {
-        const val VISIBLE_MILLIS = 1_000L
+        const val VISIBLE_MILLIS = 500L
         const val SEND_THRESHOLD = 10
         const val MAX_BATCH = 50
     }

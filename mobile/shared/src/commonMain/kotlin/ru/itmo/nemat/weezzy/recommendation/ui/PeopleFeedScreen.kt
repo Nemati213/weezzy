@@ -1,19 +1,29 @@
 package ru.itmo.nemat.weezzy.recommendation.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.customActions
@@ -58,18 +70,17 @@ import ru.itmo.nemat.weezzy.connection.ProfileVoteAction
 import ru.itmo.nemat.weezzy.connection.ui.MatchScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyBottomSheet
 import ru.itmo.nemat.weezzy.designsystem.WeezzyChipGroup
+import ru.itmo.nemat.weezzy.designsystem.WeezzyIconButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyIcons
 import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
+import ru.itmo.nemat.weezzy.designsystem.WeezzyLogo
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessageKind
-import ru.itmo.nemat.weezzy.designsystem.WeezzyOutlinedButton
+import ru.itmo.nemat.weezzy.designsystem.WeezzyPhotoScrim
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
-import ru.itmo.nemat.weezzy.designsystem.WeezzyRoundButtonKind
-import ru.itmo.nemat.weezzy.designsystem.WeezzyRoundButtonSize
-import ru.itmo.nemat.weezzy.designsystem.WeezzyRoundIconButton
+import ru.itmo.nemat.weezzy.designsystem.WeezzySecondaryButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzySectionTitle
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTag
-import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
 import ru.itmo.nemat.weezzy.network.AppError
 import ru.itmo.nemat.weezzy.network.isTemporary
@@ -79,6 +90,7 @@ import ru.itmo.nemat.weezzy.profile.studyLine
 import ru.itmo.nemat.weezzy.profile.ui.ProfilePhotoGallery
 import ru.itmo.nemat.weezzy.recommendation.RecommendationRepository
 import ru.itmo.nemat.weezzy.recommendation.RecommendationSessionItemResponse
+import ru.itmo.nemat.weezzy.recommendation.RecommendationSessionPageResponse
 
 data class FeedNotice(val text: String, val error: Boolean)
 
@@ -89,6 +101,7 @@ data class PeopleFeedUiState(
     val snapshotLimited: Boolean = false,
     val error: String? = null,
     val voting: Boolean = false,
+    val refreshing: Boolean = false,
     val notice: FeedNotice? = null,
     val match: ProfileResponse? = null,
 ) {
@@ -96,7 +109,8 @@ data class PeopleFeedUiState(
     val currentIndex: Int get() = window.indexOf(currentEntryId)
     val current: RecommendationSessionItemResponse? get() = cards.getOrNull(currentIndex)
     val exhausted: Boolean
-        get() = sessionId != null && current == null && window.nextCursor == null && error == null
+        get() = sessionId != null && current == null && window.nextCursor == null &&
+            error == null && !refreshing
     val loading: Boolean get() = current == null && !exhausted && error == null
 }
 
@@ -112,6 +126,7 @@ class PeopleFeedViewModel(
     private val impressions = FeedImpressions(recommendations, viewModelScope)
     private val stalePages = ArrayDeque<String>()
     private var clientRequestId = Uuid.random().toString()
+    private var refreshRequestId: String? = null
     private var sessionLost = false
     private var backwardFailed = false
     private var moves = 0
@@ -125,9 +140,13 @@ class PeopleFeedViewModel(
 
     fun refresh() {
         val state = _state.value
-        if (state.sessionId == null && state.error == null) return
+        if (state.refreshing || (state.sessionId == null && state.error == null)) return
         loadJob?.cancel()
-        startNewSession()
+        if (state.sessionId == null) {
+            startNewSession()
+        } else {
+            _state.update { it.copy(refreshing = true, notice = null) }
+        }
         load()
     }
 
@@ -314,6 +333,7 @@ class PeopleFeedViewModel(
             while (true) {
                 val state = _state.value
                 when {
+                    state.refreshing -> replaceSession()
                     state.sessionId == null ->
                         if (state.error == null) createSession() else return@launch
                     stalePages.isNotEmpty() ->
@@ -344,22 +364,52 @@ class PeopleFeedViewModel(
         voteJob?.join()
         impressions.flush()
         recommendations.createSession(clientRequestId, PAGE_SIZE).fold(
-            onSuccess = { page ->
-                _state.update {
-                    it.copy(
-                        sessionId = page.sessionId,
-                        window = FeedWindow(listOf(page.toFeedPage())),
-                        currentEntryId = page.items.firstOrNull()?.entryId,
-                        snapshotLimited = page.snapshotLimited,
-                    )
-                }
-            },
+            onSuccess = { page -> _state.update { it.withSession(page) } },
             onFailure = { error ->
                 if (!error.isTemporary()) clientRequestId = Uuid.random().toString()
                 _state.update { it.copy(error = ProfileErrors.common(error)) }
             },
         )
     }
+
+    private suspend fun replaceSession() {
+        voteJob?.join()
+        impressions.flush()
+        val requestId = refreshRequestId ?: Uuid.random().toString().also { refreshRequestId = it }
+        recommendations.createSession(requestId, PAGE_SIZE).fold(
+            onSuccess = { page ->
+                refreshRequestId = null
+                if (page.items.isEmpty() && page.nextCursor == null) {
+                    _state.update {
+                        it.copy(refreshing = false, notice = FeedNotice(NO_NEW_PEOPLE, false))
+                    }
+                } else {
+                    sessionLost = false
+                    backwardFailed = false
+                    stalePages.clear()
+                    _state.update {
+                        PeopleFeedUiState(voting = it.voting, match = it.match).withSession(page)
+                    }
+                }
+            },
+            onFailure = { error ->
+                if (!error.isTemporary()) refreshRequestId = null
+                _state.update {
+                    it.copy(
+                        refreshing = false,
+                        notice = FeedNotice(ProfileErrors.common(error), true),
+                    )
+                }
+            },
+        )
+    }
+
+    private fun PeopleFeedUiState.withSession(page: RecommendationSessionPageResponse) = copy(
+        sessionId = page.sessionId,
+        window = FeedWindow(listOf(page.toFeedPage())),
+        currentEntryId = page.items.firstOrNull()?.entryId,
+        snapshotLimited = page.snapshotLimited,
+    )
 
     private suspend fun loadPage(sessionId: String, direction: FeedDirection) {
         val window = _state.value.window
@@ -431,6 +481,7 @@ class PeopleFeedViewModel(
         const val PAGE_SIZE = 10
         const val PREFETCH_THRESHOLD = 3
         const val MAX_PAGES = 3
+        const val NO_NEW_PEOPLE = "Новых людей пока нет"
     }
 }
 
@@ -460,14 +511,34 @@ fun PeopleFeedScreen(
         return
     }
 
-    Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-        FeedTopBar(onOpenMatches)
-        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            if (state.sessionId == null) {
-                FeedTail(state, viewModel)
-            } else {
-                key(state.sessionId) { FeedPager(state, viewModel) }
-            }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(
+                WeezzyTheme.shapes.large.copy(
+                    topStart = CornerSize(0.dp),
+                    topEnd = CornerSize(0.dp),
+                ),
+            )
+            .background(WeezzyTheme.colors.surfaceContainerLowest),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        if (state.sessionId == null) {
+            FeedTail(state, viewModel)
+        } else {
+            key(state.sessionId) { FeedPager(state, viewModel) }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                    ),
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            FeedTopBar(onOpenMatches)
             state.notice?.let { NoticeMessage(it) }
         }
     }
@@ -552,12 +623,21 @@ private fun FeedTopBar(onOpenMatches: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = WeezzyTheme.spacing.lg, end = WeezzyTheme.spacing.sm),
+            .height(FEED_TOP_BAR_HEIGHT)
+            .padding(
+                start = WeezzyTheme.spacing.md + WeezzyTheme.spacing.xs,
+                end = WeezzyTheme.spacing.xs,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text("Люди", style = WeezzyTheme.typography.titleLarge)
-        WeezzyTextButton("Матчи", onClick = onOpenMatches)
+        WeezzyLogo(tint = WeezzyTheme.photo.content)
+        WeezzyIconButton(
+            WeezzyIcons.Matches,
+            contentDescription = "Матчи",
+            onClick = onOpenMatches,
+            tint = WeezzyTheme.photo.content,
+        )
     }
 }
 
@@ -592,7 +672,7 @@ private fun FeedTail(state: PeopleFeedUiState, viewModel: PeopleFeedViewModel) {
                 style = WeezzyTheme.typography.bodyLarge,
                 color = WeezzyTheme.colors.onSurfaceVariant,
             )
-            WeezzyOutlinedButton(text = "Обновить", onClick = viewModel::refresh)
+            WeezzySecondaryButton(text = "Обновить", onClick = viewModel::refresh)
         }
     }
 }
@@ -608,19 +688,26 @@ private fun FeedCard(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .widthIn(max = 480.dp)
-            .fillMaxSize()
-            .padding(horizontal = WeezzyTheme.spacing.lg, vertical = WeezzyTheme.spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.sm),
-    ) {
-        ProfilePhotoGallery(card.profile, modifier = Modifier.fillMaxWidth().weight(1f))
+    val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+    Box(modifier = Modifier.fillMaxSize()) {
+        ProfilePhotoGallery(
+            card.profile,
+            modifier = Modifier.fillMaxSize(),
+            shape = RectangleShape,
+            indicatorTopPadding = topInset + FEED_TOP_BAR_HEIGHT,
+        )
+        WeezzyPhotoScrim()
         FeedCardSummary(
             profile = card.profile,
+            onDetails = onDetails,
             modifier = Modifier
+                .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .clickable(onClickLabel = "Подробнее", onClick = onDetails)
+                .padding(
+                    start = WeezzyTheme.spacing.md + WeezzyTheme.spacing.xs,
+                    end = FEED_ACTIONS_WIDTH,
+                    bottom = WeezzyTheme.spacing.lg,
+                )
                 .semantics {
                     customActions = listOf(
                         CustomAccessibilityAction("Следующий человек") {
@@ -634,30 +721,54 @@ private fun FeedCard(
                     )
                 },
         )
-        Box(
-            modifier = Modifier.fillMaxWidth().heightIn(min = WeezzyRoundButtonSize),
-            contentAlignment = Alignment.Center,
-        ) {
-            FeedCardVote(card.myVote, voting, onLike, onPass, onUndo)
-        }
+        FeedCardVote(
+            myVote = card.myVote,
+            voting = voting,
+            onLike = onLike,
+            onPass = onPass,
+            onUndo = onUndo,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = WeezzyTheme.spacing.xs, bottom = WeezzyTheme.spacing.md),
+        )
     }
 }
 
 @Composable
-private fun FeedCardSummary(profile: ProfileResponse, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xs)) {
-        Text(
-            profile.displayName,
-            style = WeezzyTheme.typography.headlineMedium,
-            color = WeezzyTheme.colors.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+private fun FeedCardSummary(
+    profile: ProfileResponse,
+    onDetails: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val photo = WeezzyTheme.photo
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .clickable(onClickLabel = "Подробнее", onClick = onDetails),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xs),
+        ) {
+            Text(
+                profile.displayName,
+                style = WeezzyTheme.typography.headlineMedium.copy(shadow = photo.textShadow),
+                color = photo.content,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Icon(
+                WeezzyIcons.Forward,
+                contentDescription = null,
+                tint = photo.content,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         profile.studyLine().takeIf { it.isNotBlank() }?.let {
             Text(
                 it,
-                style = WeezzyTheme.typography.bodyMedium,
-                color = WeezzyTheme.colors.onSurfaceVariant,
+                style = WeezzyTheme.typography.bodyMedium.copy(shadow = photo.textShadow),
+                color = photo.contentMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -665,16 +776,13 @@ private fun FeedCardSummary(profile: ProfileResponse, modifier: Modifier = Modif
         profile.bio?.takeIf { it.isNotBlank() }?.let {
             Text(
                 it,
-                style = WeezzyTheme.typography.bodyLarge,
-                maxLines = 2,
+                style = WeezzyTheme.typography.bodyLarge.copy(shadow = photo.textShadow),
+                color = photo.content,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = WeezzyTheme.spacing.md - WeezzyTheme.spacing.xs),
             )
         }
-        Text(
-            "Подробнее",
-            style = WeezzyTheme.typography.labelLarge,
-            color = WeezzyTheme.colors.primary,
-        )
     }
 }
 
@@ -685,30 +793,44 @@ private fun FeedCardVote(
     onLike: () -> Unit,
     onPass: () -> Unit,
     onUndo: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    if (myVote != null) {
-        WeezzyOutlinedButton(
-            text = if (myVote == ProfileVoteAction.LIKE) "Отменить лайк" else "Отменить отказ",
-            onClick = onUndo,
-            enabled = !voting,
-        )
-        return
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xl)) {
-        WeezzyRoundIconButton(
-            icon = WeezzyIcons.Pass,
-            contentDescription = "Не интересно",
-            onClick = onPass,
-            kind = WeezzyRoundButtonKind.NEGATIVE,
-            enabled = !voting,
-        )
-        WeezzyRoundIconButton(
-            icon = WeezzyIcons.Like,
-            contentDescription = "Познакомиться",
-            onClick = onLike,
-            kind = WeezzyRoundButtonKind.POSITIVE,
-            enabled = !voting,
-        )
+    val tint = WeezzyTheme.photo.content
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md - WeezzyTheme.spacing.xs),
+    ) {
+        if (myVote != null) {
+            WeezzyIconButton(
+                WeezzyIcons.Undo,
+                contentDescription = if (myVote == ProfileVoteAction.LIKE) {
+                    "Отменить лайк"
+                } else {
+                    "Отменить отказ"
+                },
+                onClick = onUndo,
+                enabled = !voting,
+                tint = tint,
+                iconSize = 27.dp,
+            )
+        } else {
+            WeezzyIconButton(
+                WeezzyIcons.Like,
+                contentDescription = "Познакомиться",
+                onClick = onLike,
+                enabled = !voting,
+                tint = tint,
+                iconSize = 34.dp,
+            )
+            WeezzyIconButton(
+                WeezzyIcons.Pass,
+                contentDescription = "Не интересно",
+                onClick = onPass,
+                enabled = !voting,
+                tint = tint,
+                iconSize = 27.dp,
+            )
+        }
     }
 }
 
@@ -755,4 +877,6 @@ private fun CommonSignals(title: String, names: List<String>) {
 }
 
 private const val TAIL_KEY_PREFIX = "tail:"
+private val FEED_TOP_BAR_HEIGHT = 56.dp
+private val FEED_ACTIONS_WIDTH = 72.dp
 private const val SWIPE_THRESHOLD = 0.17f

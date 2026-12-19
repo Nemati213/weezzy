@@ -35,7 +35,7 @@ import ru.itmo.nemat.weezzy.connection.ProfileMatchResponse
 import ru.itmo.nemat.weezzy.designsystem.WeezzyAvatar
 import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
-import ru.itmo.nemat.weezzy.designsystem.WeezzyOutlinedButton
+import ru.itmo.nemat.weezzy.designsystem.WeezzySecondaryButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
 import ru.itmo.nemat.weezzy.profile.ProfileErrors
@@ -167,7 +167,7 @@ private fun MatchList(
                     verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
                 ) {
                     WeezzyMessage(state.error)
-                    WeezzyOutlinedButton(text = "Повторить", onClick = viewModel::refresh)
+                    WeezzySecondaryButton(text = "Повторить", onClick = viewModel::refresh)
                 }
             }
         }
@@ -181,7 +181,7 @@ private fun MatchList(
                     verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
                 ) {
                     WeezzyMessage(state.error)
-                    WeezzyOutlinedButton(
+                    WeezzySecondaryButton(
                         text = "Повторить",
                         onClick = if (state.nextCursor != null) viewModel::loadMore else viewModel::refresh,
                     )
