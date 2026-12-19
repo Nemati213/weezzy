@@ -1,9 +1,7 @@
 package ru.itmo.nemat.weezzy.auth.ui
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,12 +18,13 @@ import org.koin.core.parameter.parametersOf
 import ru.itmo.nemat.weezzy.auth.AuthErrors
 import ru.itmo.nemat.weezzy.auth.AuthInput
 import ru.itmo.nemat.weezzy.auth.AuthRepository
+import ru.itmo.nemat.weezzy.designsystem.WeezzyBackButton
+import ru.itmo.nemat.weezzy.designsystem.WeezzyFormScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyHeader
+import ru.itmo.nemat.weezzy.designsystem.WeezzyLink
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessageKind
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
-import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
-import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextField
 
 data class VerifyEmailUiState(
@@ -121,12 +120,24 @@ fun VerifyEmailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    WeezzyScreen {
-        if (state.verified) {
+    if (state.verified) {
+        WeezzyFormScreen(
+            bottom = { WeezzyPrimaryButton(text = "Войти", onClick = onVerified) },
+        ) {
             WeezzyHeader(title = "Email подтверждён", subtitle = state.email)
-            WeezzyPrimaryButton(text = "Войти", onClick = onVerified)
-            return@WeezzyScreen
         }
+        return
+    }
+    WeezzyFormScreen(
+        navigation = { WeezzyBackButton(onClick = onBack) },
+        bottom = {
+            WeezzyPrimaryButton(
+                text = "Подтвердить",
+                onClick = viewModel::verify,
+                loading = state.loading,
+            )
+        },
+    ) {
         WeezzyHeader(
             title = "Подтвердите email",
             subtitle = "Мы отправили письмо на ${state.email}. " +
@@ -143,12 +154,7 @@ fun VerifyEmailScreen(
         )
         state.error?.let { WeezzyMessage(it) }
         state.resendInfo?.let { WeezzyMessage(it, kind = WeezzyMessageKind.INFO) }
-        WeezzyPrimaryButton(
-            text = "Подтвердить",
-            onClick = viewModel::verify,
-            loading = state.loading,
-        )
-        WeezzyTextButton(
+        WeezzyLink(
             text = when {
                 state.resendSecondsLeft > 0 ->
                     "Отправить письмо ещё раз через ${state.resendSecondsLeft} с"
@@ -156,8 +162,6 @@ fun VerifyEmailScreen(
             },
             onClick = viewModel::resend,
             enabled = !state.resendSending && state.resendSecondsLeft == 0,
-            modifier = Modifier.fillMaxWidth(),
         )
-        WeezzyTextButton("Назад ко входу", onClick = onBack, modifier = Modifier.fillMaxWidth())
     }
 }

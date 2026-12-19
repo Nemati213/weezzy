@@ -1,12 +1,9 @@
 package ru.itmo.nemat.weezzy.auth.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.ViewModel
@@ -22,11 +19,13 @@ import ru.itmo.nemat.weezzy.auth.AuthErrors
 import ru.itmo.nemat.weezzy.auth.AuthInput
 import ru.itmo.nemat.weezzy.auth.AuthRepository
 import ru.itmo.nemat.weezzy.designsystem.WeezzyFieldType
+import ru.itmo.nemat.weezzy.designsystem.WeezzyFormScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyHeader
+import ru.itmo.nemat.weezzy.designsystem.WeezzyLink
+import ru.itmo.nemat.weezzy.designsystem.WeezzyLogo
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessageKind
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
-import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextField
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
@@ -103,9 +102,23 @@ fun LoginScreen(
         }
     }
 
-    WeezzyScreen {
+    WeezzyFormScreen(
+        navigation = {
+            WeezzyLogo(
+                modifier = Modifier.padding(start = WeezzyTheme.spacing.sm + WeezzyTheme.spacing.xs),
+            )
+        },
+        action = { WeezzyTextButton("Регистрация", onClick = onRegister) },
+        bottom = {
+            WeezzyPrimaryButton(
+                text = "Войти",
+                onClick = viewModel::submit,
+                loading = state.loading,
+            )
+        },
+    ) {
         WeezzyHeader(
-            title = "Weezzy",
+            title = "Вход",
             subtitle = "Нетворкинг и поиск команды для студентов ИТМО",
         )
         if (notice != null) {
@@ -137,18 +150,6 @@ fun LoginScreen(
             onImeAction = viewModel::submit,
         )
         state.error?.let { WeezzyMessage(it) }
-        WeezzyPrimaryButton(
-            text = "Войти",
-            onClick = viewModel::submit,
-            loading = state.loading,
-        )
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xs),
-        ) {
-            WeezzyTextButton("Забыли пароль?", onClick = onForgotPassword)
-            WeezzyTextButton("Нет аккаунта? Зарегистрироваться", onClick = onRegister)
-        }
+        WeezzyLink("Забыли пароль?", onClick = onForgotPassword)
     }
 }

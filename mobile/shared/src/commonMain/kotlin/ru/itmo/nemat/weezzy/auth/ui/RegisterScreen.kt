@@ -1,10 +1,8 @@
 package ru.itmo.nemat.weezzy.auth.ui
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,12 +16,13 @@ import org.koin.compose.viewmodel.koinViewModel
 import ru.itmo.nemat.weezzy.auth.AuthErrors
 import ru.itmo.nemat.weezzy.auth.AuthInput
 import ru.itmo.nemat.weezzy.auth.AuthRepository
+import ru.itmo.nemat.weezzy.designsystem.WeezzyBackButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyFieldType
+import ru.itmo.nemat.weezzy.designsystem.WeezzyFormScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyHeader
+import ru.itmo.nemat.weezzy.designsystem.WeezzyLink
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
-import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
-import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextField
 
 data class RegisterUiState(
@@ -86,7 +85,16 @@ fun RegisterScreen(
         }
     }
 
-    WeezzyScreen {
+    WeezzyFormScreen(
+        navigation = { WeezzyBackButton(onClick = onLogin) },
+        bottom = {
+            WeezzyPrimaryButton(
+                text = "Зарегистрироваться",
+                onClick = viewModel::submit,
+                loading = state.loading,
+            )
+        },
+    ) {
         WeezzyHeader(
             title = "Регистрация",
             subtitle = "После регистрации пришлём письмо для подтверждения email",
@@ -111,15 +119,6 @@ fun RegisterScreen(
             onImeAction = viewModel::submit,
         )
         state.error?.let { WeezzyMessage(it) }
-        WeezzyPrimaryButton(
-            text = "Зарегистрироваться",
-            onClick = viewModel::submit,
-            loading = state.loading,
-        )
-        WeezzyTextButton(
-            "Уже есть аккаунт? Войти",
-            onClick = onLogin,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        WeezzyLink("Уже есть аккаунт? Войти", onClick = onLogin)
     }
 }

@@ -1,10 +1,8 @@
 package ru.itmo.nemat.weezzy.auth.ui
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -19,12 +17,12 @@ import org.koin.core.parameter.parametersOf
 import ru.itmo.nemat.weezzy.auth.AuthErrors
 import ru.itmo.nemat.weezzy.auth.AuthInput
 import ru.itmo.nemat.weezzy.auth.AuthRepository
+import ru.itmo.nemat.weezzy.designsystem.WeezzyBackButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyFieldType
+import ru.itmo.nemat.weezzy.designsystem.WeezzyFormScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyHeader
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
-import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
-import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextField
 
 data class ForgotPasswordUiState(
@@ -81,7 +79,16 @@ fun ForgotPasswordScreen(
         }
     }
 
-    WeezzyScreen {
+    WeezzyFormScreen(
+        navigation = { WeezzyBackButton(onClick = onBack) },
+        bottom = {
+            WeezzyPrimaryButton(
+                text = "Отправить ссылку",
+                onClick = viewModel::submit,
+                loading = state.loading,
+            )
+        },
+    ) {
         WeezzyHeader(
             title = "Восстановление пароля",
             subtitle = "Укажите email аккаунта — пришлём ссылку для сброса пароля",
@@ -97,12 +104,6 @@ fun ForgotPasswordScreen(
             onImeAction = viewModel::submit,
         )
         state.error?.let { WeezzyMessage(it) }
-        WeezzyPrimaryButton(
-            text = "Отправить ссылку",
-            onClick = viewModel::submit,
-            loading = state.loading,
-        )
-        WeezzyTextButton("Назад ко входу", onClick = onBack, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -165,7 +166,16 @@ fun ResetPasswordScreen(
         if (state.done) onDone()
     }
 
-    WeezzyScreen {
+    WeezzyFormScreen(
+        navigation = { WeezzyBackButton(onClick = onBack) },
+        bottom = {
+            WeezzyPrimaryButton(
+                text = "Сменить пароль",
+                onClick = viewModel::submit,
+                loading = state.loading,
+            )
+        },
+    ) {
         WeezzyHeader(
             title = "Новый пароль",
             subtitle = "Если аккаунт ${state.email} существует, мы отправили на него письмо. " +
@@ -190,11 +200,5 @@ fun ResetPasswordScreen(
             onImeAction = viewModel::submit,
         )
         state.error?.let { WeezzyMessage(it) }
-        WeezzyPrimaryButton(
-            text = "Сменить пароль",
-            onClick = viewModel::submit,
-            loading = state.loading,
-        )
-        WeezzyTextButton("Назад ко входу", onClick = onBack, modifier = Modifier.fillMaxWidth())
     }
 }
