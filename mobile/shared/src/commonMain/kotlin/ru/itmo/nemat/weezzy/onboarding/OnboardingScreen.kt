@@ -1,19 +1,11 @@
 package ru.itmo.nemat.weezzy.onboarding
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.navigationevent.NavigationEventInfo
@@ -28,11 +20,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
+import ru.itmo.nemat.weezzy.designsystem.WeezzyBackButton
+import ru.itmo.nemat.weezzy.designsystem.WeezzyFormScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyHeader
+import ru.itmo.nemat.weezzy.designsystem.WeezzyListRow
 import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
-import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
+import ru.itmo.nemat.weezzy.designsystem.WeezzyProgressBar
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
 import ru.itmo.nemat.weezzy.profile.OnboardingResponse
@@ -41,6 +36,7 @@ import ru.itmo.nemat.weezzy.profile.ProfileErrors
 import ru.itmo.nemat.weezzy.profile.ProfileRepository
 import ru.itmo.nemat.weezzy.profile.SignalKind
 import ru.itmo.nemat.weezzy.profile.ui.DetailsEditor
+import ru.itmo.nemat.weezzy.profile.ui.EditorFrame
 import ru.itmo.nemat.weezzy.profile.ui.PhotosEditor
 import ru.itmo.nemat.weezzy.profile.ui.SignalsEditor
 import ru.itmo.nemat.weezzy.profile.ui.hint
@@ -162,113 +158,104 @@ fun OnboardingScreen(
         { viewModel.back() },
     )
 
-    Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-        if (state.loading) {
-            WeezzyLoading()
-            return@Column
+    if (state.loading) {
+        WeezzyLoading()
+        return
+    }
+    state.loadError?.let { error ->
+        WeezzyFormScreen(
+            action = { WeezzyTextButton("Выйти", onClick = onLogout) },
+            bottom = { WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::load) },
+        ) {
+            WeezzyMessage(error)
         }
-        state.loadError?.let { error ->
-            WeezzyScreen(applyInsets = false) {
-                WeezzyMessage(error)
-                WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::load)
-                WeezzyTextButton("Выйти из аккаунта", onClick = onLogout)
-            }
-            return@Column
-        }
+        return
+    }
 
-        WizardTopBar(
-            step = state.step,
-            progress = state.status?.progress ?: 0,
-            onBack = { if (!viewModel.back()) onLogout() },
-            backText = if (state.step.ordinal > 0) "Назад" else "Выйти",
-        )
-        WeezzyScreen(applyInsets = false) {
-            WeezzyHeader(title = state.step.title, subtitle = state.step.subtitle)
-            when (state.step) {
-                WizardStep.DETAILS -> DetailsEditor(primaryText = "Далее", onSaved = viewModel::next)
-                WizardStep.PHOTOS -> PhotosEditor(
-                    primaryText = "Далее",
-                    requireNonEmpty = true,
-                    onPrimary = viewModel::next,
-                    onChanged = viewModel::refresh,
+    val step = state.step
+    val frame: EditorFrame = { bottom, content ->
+        WeezzyFormScreen(
+            navigation = {
+                if (step.ordinal > 0) {
+                    WeezzyBackButton(onClick = { viewModel.back() })
+                } else {
+                    WeezzyTextButton("Выйти", onClick = onLogout)
+                }
+            },
+            action = {
+                Text(
+                    text = "Шаг ${step.ordinal + 1} из ${WizardStep.entries.size}",
+                    style = WeezzyTheme.typography.bodyMedium,
+                    color = WeezzyTheme.colors.onSurfaceVariant,
+                    modifier = Modifier.padding(end = WeezzyTheme.spacing.sm + WeezzyTheme.spacing.xs),
                 )
-                WizardStep.SKILLS -> SignalStep(SignalKind.SKILLS, viewModel)
-                WizardStep.INTERESTS -> SignalStep(SignalKind.INTERESTS, viewModel)
-                WizardStep.GOALS -> SignalStep(SignalKind.GOALS, viewModel)
-                WizardStep.ACTIVATION -> ActivationStep(state, viewModel)
-            }
+            },
+            bottom = bottom,
+        ) {
+            WeezzyProgressBar((state.status?.progress ?: 0) / 100f)
+            WeezzyHeader(title = step.title, subtitle = step.subtitle)
+            content()
         }
+    }
+    when (step) {
+        WizardStep.DETAILS -> DetailsEditor(
+            primaryText = "Далее",
+            onSaved = viewModel::next,
+            frame = frame,
+        )
+        WizardStep.PHOTOS -> PhotosEditor(
+            primaryText = "Далее",
+            requireNonEmpty = true,
+            onPrimary = viewModel::next,
+            onChanged = viewModel::refresh,
+            frame = frame,
+        )
+        WizardStep.SKILLS -> SignalStep(SignalKind.SKILLS, viewModel, frame)
+        WizardStep.INTERESTS -> SignalStep(SignalKind.INTERESTS, viewModel, frame)
+        WizardStep.GOALS -> SignalStep(SignalKind.GOALS, viewModel, frame)
+        WizardStep.ACTIVATION -> ActivationStep(state, viewModel, frame)
     }
 }
 
 @Composable
-private fun ColumnScope.SignalStep(kind: SignalKind, viewModel: OnboardingViewModel) {
+private fun SignalStep(kind: SignalKind, viewModel: OnboardingViewModel, frame: EditorFrame) {
     SignalsEditor(
         kind = kind,
         primaryText = "Далее",
         requireNonEmpty = true,
         onPrimary = viewModel::next,
         onChanged = viewModel::refresh,
+        frame = frame,
     )
 }
 
 @Composable
-private fun ColumnScope.ActivationStep(state: OnboardingUiState, viewModel: OnboardingViewModel) {
-    WizardStep.entries.filter { it != WizardStep.ACTIVATION }.forEach { step ->
-        val done = state.isDone(step)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = (if (done) "✓  " else "•  ") + step.title,
-                style = WeezzyTheme.typography.bodyLarge,
-                color = if (done) WeezzyTheme.colors.onBackground else WeezzyTheme.colors.error,
+private fun ActivationStep(
+    state: OnboardingUiState,
+    viewModel: OnboardingViewModel,
+    frame: EditorFrame,
+) {
+    frame(
+        {
+            WeezzyPrimaryButton(
+                text = "Включить профиль",
+                onClick = viewModel::activate,
+                enabled = state.status?.activationAllowed == true,
+                loading = state.activating,
             )
-            if (!done) {
-                WeezzyTextButton("Заполнить", onClick = { viewModel.goTo(step) })
+        },
+    ) {
+        Column {
+            WizardStep.entries.filter { it != WizardStep.ACTIVATION }.forEach { step ->
+                val done = state.isDone(step)
+                WeezzyListRow(
+                    title = step.title,
+                    subtitle = if (done) "Заполнено" else "Не заполнено",
+                    onClick = { viewModel.goTo(step) },
+                    destructive = !done,
+                )
             }
         }
-    }
-    state.activationError?.let { WeezzyMessage(it) }
-    WeezzyPrimaryButton(
-        text = "Включить профиль",
-        onClick = viewModel::activate,
-        enabled = state.status?.activationAllowed == true,
-        loading = state.activating,
-    )
-}
-
-@Composable
-private fun WizardTopBar(
-    step: WizardStep,
-    progress: Int,
-    onBack: () -> Unit,
-    backText: String,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = WeezzyTheme.spacing.sm, vertical = WeezzyTheme.spacing.xs),
-        verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xs),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            WeezzyTextButton(backText, onClick = onBack)
-            Text(
-                text = "Шаг ${step.ordinal + 1} из ${WizardStep.entries.size}",
-                style = WeezzyTheme.typography.labelLarge,
-                color = WeezzyTheme.colors.onSurfaceVariant,
-                modifier = Modifier.padding(end = WeezzyTheme.spacing.md),
-            )
-        }
-        LinearProgressIndicator(
-            progress = { progress / 100f },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = WeezzyTheme.spacing.md),
-        )
+        state.activationError?.let { WeezzyMessage(it) }
     }
 }

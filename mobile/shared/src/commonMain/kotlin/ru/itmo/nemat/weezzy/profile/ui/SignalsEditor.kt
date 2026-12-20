@@ -1,6 +1,5 @@
 package ru.itmo.nemat.weezzy.profile.ui
 
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -145,12 +144,13 @@ class SignalsViewModel(
 private const val MAX_VISIBLE_OPTIONS = 60
 
 @Composable
-fun ColumnScope.SignalsEditor(
+fun SignalsEditor(
     kind: SignalKind,
     primaryText: String,
     requireNonEmpty: Boolean,
     onPrimary: () -> Unit,
     onChanged: () -> Unit,
+    frame: EditorFrame,
     viewModel: SignalsViewModel = koinViewModel(key = "signals-${kind.name}") { parametersOf(kind) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -163,76 +163,83 @@ fun ColumnScope.SignalsEditor(
     }
 
     if (state.loading) {
-        WeezzyLoading()
+        frame({}) { WeezzyLoading() }
         return
     }
-    state.loadError?.let {
-        WeezzyMessage(it)
-        WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::load)
+    state.loadError?.let { error ->
+        frame({ WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::load) }) {
+            WeezzyMessage(error)
+        }
         return
     }
 
-    if (state.selected.isNotEmpty()) {
-        WeezzySectionTitle("Выбрано: ${state.selected.size}")
-        WeezzyChipGroup {
-            state.selectedItems.forEach { item ->
-                WeezzyChip(
-                    text = item.name,
-                    selected = true,
-                    onClick = { viewModel.toggle(item) },
-                    enabled = item.id !in state.pendingIds,
+    frame(
+        {
+            WeezzyPrimaryButton(
+                text = primaryText,
+                onClick = onPrimary,
+                enabled = (!requireNonEmpty || state.selected.isNotEmpty()) &&
+                    state.pendingIds.isEmpty(),
+            )
+        },
+    ) {
+        if (state.selected.isNotEmpty()) {
+            WeezzySectionTitle("Выбрано: ${state.selected.size}")
+            WeezzyChipGroup {
+                state.selectedItems.forEach { item ->
+                    WeezzyChip(
+                        text = item.name,
+                        selected = true,
+                        onClick = { viewModel.toggle(item) },
+                        enabled = item.id !in state.pendingIds,
+                    )
+                }
+            }
+        }
+
+        if (state.catalog.isEmpty()) {
+            WeezzyMessage(
+                "Список пока пуст — администраторы ещё не заполнили каталог",
+                kind = WeezzyMessageKind.INFO,
+            )
+        } else {
+            if (state.catalog.size > 12) {
+                WeezzyTextField(
+                    value = state.query,
+                    onValueChange = viewModel::onQuery,
+                    label = "Поиск",
+                )
+            }
+            val visible = state.visibleItems
+            WeezzyChipGroup {
+                visible.take(MAX_VISIBLE_OPTIONS).forEach { item ->
+                    WeezzyChip(
+                        text = item.name,
+                        selected = false,
+                        onClick = { viewModel.toggle(item) },
+                        enabled = item.id !in state.pendingIds,
+                    )
+                }
+            }
+            when {
+                visible.isEmpty() && state.query.isNotBlank() -> Text(
+                    "Ничего не нашлось",
+                    color = WeezzyTheme.colors.onSurfaceVariant,
+                )
+                visible.size > MAX_VISIBLE_OPTIONS -> Text(
+                    "Показаны первые $MAX_VISIBLE_OPTIONS — уточните поиск",
+                    style = WeezzyTheme.typography.bodySmall,
+                    color = WeezzyTheme.colors.onSurfaceVariant,
                 )
             }
         }
-    }
 
-    if (state.catalog.isEmpty()) {
-        WeezzyMessage(
-            "Список пока пуст — администраторы ещё не заполнили каталог",
-            kind = WeezzyMessageKind.INFO,
-        )
-    } else {
-        if (state.catalog.size > 12) {
-            WeezzyTextField(
-                value = state.query,
-                onValueChange = viewModel::onQuery,
-                label = "Поиск",
-            )
-        }
-        val visible = state.visibleItems
-        WeezzyChipGroup {
-            visible.take(MAX_VISIBLE_OPTIONS).forEach { item ->
-                WeezzyChip(
-                    text = item.name,
-                    selected = false,
-                    onClick = { viewModel.toggle(item) },
-                    enabled = item.id !in state.pendingIds,
-                )
-            }
-        }
-        when {
-            visible.isEmpty() && state.query.isNotBlank() -> Text(
-                "Ничего не нашлось",
-                color = WeezzyTheme.colors.onSurfaceVariant,
-            )
-            visible.size > MAX_VISIBLE_OPTIONS -> Text(
-                "Показаны первые $MAX_VISIBLE_OPTIONS — уточните поиск",
-                style = WeezzyTheme.typography.bodySmall,
-                color = WeezzyTheme.colors.onSurfaceVariant,
+        state.error?.let { WeezzyMessage(it) }
+        if (!requireNonEmpty && state.selected.isEmpty()) {
+            WeezzyMessage(
+                "Без хотя бы одного пункта профиль скроется из рекомендаций",
+                kind = WeezzyMessageKind.INFO,
             )
         }
     }
-
-    state.error?.let { WeezzyMessage(it) }
-    if (!requireNonEmpty && state.selected.isEmpty()) {
-        WeezzyMessage(
-            "Без хотя бы одного пункта профиль скроется из рекомендаций",
-            kind = WeezzyMessageKind.INFO,
-        )
-    }
-    WeezzyPrimaryButton(
-        text = primaryText,
-        onClick = onPrimary,
-        enabled = (!requireNonEmpty || state.selected.isNotEmpty()) && state.pendingIds.isEmpty(),
-    )
 }

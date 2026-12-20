@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
@@ -141,11 +140,12 @@ class PhotosViewModel(private val repository: ProfileRepository) : ViewModel() {
 }
 
 @Composable
-fun ColumnScope.PhotosEditor(
+fun PhotosEditor(
     primaryText: String,
     requireNonEmpty: Boolean,
     onPrimary: () -> Unit,
     onChanged: () -> Unit,
+    frame: EditorFrame,
     viewModel: PhotosViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -159,42 +159,48 @@ fun ColumnScope.PhotosEditor(
     }
 
     if (state.loading) {
-        WeezzyLoading()
+        frame({}) { WeezzyLoading() }
         return
     }
-    state.loadError?.let {
-        WeezzyMessage(it)
-        WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::load)
+    state.loadError?.let { error ->
+        frame({ WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::load) }) {
+            WeezzyMessage(error)
+        }
         return
     }
 
-    PhotoGrid(
-        photos = state.photos,
-        uploading = state.uploading,
-        busyPhotoId = state.busyPhotoId,
-        canAdd = state.canAdd,
-        onAdd = pickImage,
-        onMakeAvatar = viewModel::makeAvatar,
-        onDelete = viewModel::delete,
-    )
-    Text(
-        text = "До ${ProfileRepository.MAX_PHOTOS} фото. Первое по умолчанию станет аватаркой — " +
-            "нажмите на фото, чтобы выбрать другую или удалить",
-        style = WeezzyTheme.typography.bodySmall,
-        color = WeezzyTheme.colors.onSurfaceVariant,
-    )
-    state.error?.let { WeezzyMessage(it) }
-    if (!requireNonEmpty && state.photos.isEmpty()) {
-        WeezzyMessage(
-            "Без фото профиль скроется из рекомендаций",
-            kind = WeezzyMessageKind.INFO,
+    frame(
+        {
+            WeezzyPrimaryButton(
+                text = primaryText,
+                onClick = onPrimary,
+                enabled = (!requireNonEmpty || state.photos.isNotEmpty()) && !state.uploading,
+            )
+        },
+    ) {
+        PhotoGrid(
+            photos = state.photos,
+            uploading = state.uploading,
+            busyPhotoId = state.busyPhotoId,
+            canAdd = state.canAdd,
+            onAdd = pickImage,
+            onMakeAvatar = viewModel::makeAvatar,
+            onDelete = viewModel::delete,
         )
+        Text(
+            text = "До ${ProfileRepository.MAX_PHOTOS} фото. Первое по умолчанию станет аватаркой — " +
+                "нажмите на фото, чтобы выбрать другую или удалить",
+            style = WeezzyTheme.typography.bodySmall,
+            color = WeezzyTheme.colors.onSurfaceVariant,
+        )
+        state.error?.let { WeezzyMessage(it) }
+        if (!requireNonEmpty && state.photos.isEmpty()) {
+            WeezzyMessage(
+                "Без фото профиль скроется из рекомендаций",
+                kind = WeezzyMessageKind.INFO,
+            )
+        }
     }
-    WeezzyPrimaryButton(
-        text = primaryText,
-        onClick = onPrimary,
-        enabled = (!requireNonEmpty || state.photos.isNotEmpty()) && !state.uploading,
-    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

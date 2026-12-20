@@ -1,6 +1,5 @@
 package ru.itmo.nemat.weezzy.profile.ui
 
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -163,9 +162,10 @@ class DetailsViewModel(private val repository: ProfileRepository) : ViewModel() 
 }
 
 @Composable
-fun ColumnScope.DetailsEditor(
+fun DetailsEditor(
     primaryText: String,
     onSaved: () -> Unit,
+    frame: EditorFrame,
     viewModel: DetailsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -178,67 +178,73 @@ fun ColumnScope.DetailsEditor(
     }
 
     if (state.loading) {
-        WeezzyLoading()
+        frame({}) { WeezzyLoading() }
         return
     }
-    state.loadError?.let {
-        WeezzyMessage(it)
-        WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::load)
+    state.loadError?.let { error ->
+        frame({ WeezzyPrimaryButton(text = "Повторить", onClick = viewModel::load) }) {
+            WeezzyMessage(error)
+        }
         return
     }
 
     val enabled = !state.saving
-    WeezzyTextField(
-        value = state.displayName,
-        onValueChange = viewModel::onDisplayName,
-        label = "Имя",
-        error = state.errors.displayName,
-        enabled = enabled,
-    )
-    WeezzyTextField(
-        value = state.bio,
-        onValueChange = viewModel::onBio,
-        label = "О себе",
-        error = state.errors.bio,
-        supportingText = "${state.bio.trim().length} / ${ProfileInput.BIO_MAX}",
-        singleLine = false,
-        enabled = enabled,
-    )
-    WeezzyTextField(
-        value = state.telegram,
-        onValueChange = viewModel::onTelegram,
-        label = "Telegram",
-        error = state.errors.telegram,
-        supportingText = "Покажем только после взаимного лайка",
-        enabled = enabled,
-    )
-    WeezzyTextField(
-        value = state.faculty,
-        onValueChange = viewModel::onFaculty,
-        label = "Факультет",
-        error = state.errors.faculty,
-        enabled = enabled,
-    )
-    WeezzyTextField(
-        value = state.studyProgram,
-        onValueChange = viewModel::onStudyProgram,
-        label = "Образовательная программа",
-        error = state.errors.studyProgram,
-        enabled = enabled,
-        imeAction = ImeAction.Done,
-    )
-    WeezzySectionTitle("Курс")
-    WeezzyChipGroup {
-        ProfileInput.COURSES.forEach { course ->
-            WeezzyChip(
-                text = course.toString(),
-                selected = state.course == course,
-                onClick = { viewModel.onCourse(course) },
-                enabled = enabled,
-            )
+    frame(
+        {
+            WeezzyPrimaryButton(text = primaryText, onClick = viewModel::save, loading = state.saving)
+        },
+    ) {
+        WeezzyTextField(
+            value = state.displayName,
+            onValueChange = viewModel::onDisplayName,
+            label = "Имя",
+            error = state.errors.displayName,
+            enabled = enabled,
+        )
+        WeezzyTextField(
+            value = state.bio,
+            onValueChange = viewModel::onBio,
+            label = "О себе",
+            error = state.errors.bio,
+            supportingText = "${state.bio.trim().length} / ${ProfileInput.BIO_MAX}",
+            singleLine = false,
+            enabled = enabled,
+        )
+        WeezzyTextField(
+            value = state.telegram,
+            onValueChange = viewModel::onTelegram,
+            label = "Telegram",
+            error = state.errors.telegram,
+            supportingText = "Покажем только после взаимного лайка",
+            enabled = enabled,
+        )
+        WeezzyTextField(
+            value = state.faculty,
+            onValueChange = viewModel::onFaculty,
+            label = "Факультет",
+            error = state.errors.faculty,
+            enabled = enabled,
+        )
+        WeezzyTextField(
+            value = state.studyProgram,
+            onValueChange = viewModel::onStudyProgram,
+            label = "Образовательная программа",
+            error = state.errors.studyProgram,
+            enabled = enabled,
+            imeAction = ImeAction.Done,
+        )
+        WeezzySectionTitle("Курс")
+        WeezzyChipGroup {
+            ProfileInput.COURSES.forEach { course ->
+                WeezzyChip(
+                    text = course.toString(),
+                    selected = state.course == course,
+                    onClick = { viewModel.onCourse(course) },
+                    enabled = enabled,
+                )
+            }
         }
+        state.errors.course?.let { WeezzyMessage(it) }
+        state.saveError?.let { WeezzyMessage(it) }
     }
-    state.errors.course?.let { WeezzyMessage(it) }
-    state.saveError?.let { WeezzyMessage(it) }
-    WeezzyPrimaryButton(text = primaryText, onClick = viewModel::save, loading = state.saving)
 }
