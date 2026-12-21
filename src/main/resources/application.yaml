@@ -34,6 +34,9 @@ app:
         enabled: ${LUNCH_CHAT_CLEANUP_ENABLED:true}
         fixed-delay: ${LUNCH_CHAT_CLEANUP_FIXED_DELAY:PT1H}
         batch-size: ${LUNCH_CHAT_CLEANUP_BATCH_SIZE:500}
+  profile:
+    username:
+      change-cooldown: ${USERNAME_CHANGE_COOLDOWN:30d}
   profile-photo:
     max-file-size: ${PROFILE_PHOTO_MAX_FILE_SIZE:10485760}
     max-photos: ${PROFILE_PHOTO_MAX_COUNT:6}

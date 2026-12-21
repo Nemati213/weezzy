@@ -10,6 +10,7 @@ import java.util.UUID;
 public record TeamMemberResponse(
 		UUID profileId,
 		String displayName,
+		String username,
 		UUID positionId,
 		String positionName,
 		LocalDateTime joinedAt,
@@ -22,6 +23,7 @@ public record TeamMemberResponse(
 		return new TeamMemberResponse(
 				member.getProfile().getId(),
 				member.getProfile().getDisplayName(),
+				member.getProfile().getUsername(),
 				member.getPosition().getId(),
 				member.getPosition().getName(),
 				member.getJoinedAt(),

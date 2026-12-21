@@ -5,11 +5,15 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import ru.itmo.nemat.weezzy.profile.ProfileStatus;
+import ru.itmo.nemat.weezzy.profile.username.Usernames;
 
 public record UpdateProfileRequest(
 		@Size(max = 80)
 		@Pattern(regexp = ".*\\S.*")
 		String displayName,
+
+		@Pattern(regexp = Usernames.PATTERN, message = Usernames.MESSAGE)
+		String username,
 
 		@Size(max = 500)
 		String bio,

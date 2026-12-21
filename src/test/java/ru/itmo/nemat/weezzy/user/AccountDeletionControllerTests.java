@@ -316,6 +316,8 @@ class AccountDeletionControllerTests {
 		assertThat(tombstone.getStatus()).isEqualTo(ProfileStatus.DELETED);
 		assertThat(tombstone.getDeletedAt()).isNotNull();
 		assertThat(tombstone.getUser()).isNull();
+		assertThat(tombstone.getUsername()).isNull();
+		assertThat(tombstone.getUsernameChangedAt()).isNull();
 		assertThat(tombstone.getBio()).isNull();
 		assertThat(tombstone.getTelegram()).isNull();
 		assertThat(tombstone.getFaculty()).isNull();

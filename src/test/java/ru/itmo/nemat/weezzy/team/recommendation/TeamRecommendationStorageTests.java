@@ -315,8 +315,8 @@ class TeamRecommendationStorageTests {
 	private UUID team() {
 		UUID profileId = UUID.randomUUID();
 		jdbc.update("""
-				INSERT INTO profiles (id, display_name, status, created_at, updated_at)
-				VALUES (?, 'Owner', 'ACTIVE', ?, ?)
+				INSERT INTO profiles (id, username, display_name, status, created_at, updated_at)
+				VALUES (?, LEFT(MD5(random()::text), 20), 'Owner', 'ACTIVE', ?, ?)
 				""", profileId, now, now);
 		UUID id = UUID.randomUUID();
 		jdbc.update("""

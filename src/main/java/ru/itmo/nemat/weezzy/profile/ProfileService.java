@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.itmo.nemat.weezzy.onboarding.OnboardingService;
 import ru.itmo.nemat.weezzy.profile.dto.CreateProfileRequest;
 import ru.itmo.nemat.weezzy.profile.dto.UpdateProfileRequest;
+import ru.itmo.nemat.weezzy.profile.username.UsernameService;
 import ru.itmo.nemat.weezzy.user.AccountAccessService;
 import ru.itmo.nemat.weezzy.user.User;
 import ru.itmo.nemat.weezzy.user.UserService;
@@ -28,10 +29,11 @@ public class ProfileService {
 	private final UserService userService;
 	private final OnboardingService onboardingService;
 	private final AccountAccessService accountAccessService;
+	private final UsernameService usernameService;
 
 	@Transactional
 	public Profile create(CreateProfileRequest request) {
-		return profileRepository.save(buildProfile(request));
+		return usernameService.saveNew(buildProfile(request));
 	}
 
 	@Transactional
@@ -45,7 +47,7 @@ public class ProfileService {
 		profile.setUser(user);
 		copyCreateFields(profile, request);
 
-		return profileRepository.save(profile);
+		return usernameService.saveNew(profile);
 	}
 
 	@Transactional(readOnly = true)
@@ -78,6 +80,7 @@ public class ProfileService {
 
 	private void copyCreateFields(Profile profile, CreateProfileRequest request) {
 		profile.setDisplayName(request.displayName());
+		profile.setUsername(request.username());
 		profile.setBio(request.bio());
 		profile.setTelegram(request.telegram());
 		profile.setFaculty(request.faculty());
@@ -145,6 +148,13 @@ public class ProfileService {
 	}
 
 	@Transactional(readOnly = true)
+	public Optional<Profile> findOptionalVisibleByUsername(String username) {
+		return profileRepository.findByUsername(username)
+				.filter(profile -> profile.getStatus() == ProfileStatus.ACTIVE)
+				.filter(this::isOwnerAccessAllowed);
+	}
+
+	@Transactional(readOnly = true)
 	public void ensureOwnerAccessAllowed(UUID profileId) {
 		ensureOwnerAccessAllowed(findById(profileId));
 	}
@@ -187,6 +197,9 @@ public class ProfileService {
 		if (request.status() == ProfileStatus.DELETED) {
 			throw new DeletedProfileInteractionException(profile.getId());
 		}
+		if (request.username() != null) {
+			usernameService.change(profile, request.username());
+		}
 		if (request.displayName() != null) {
 			profile.setDisplayName(request.displayName());
 		}
@@ -218,9 +231,13 @@ public class ProfileService {
 	}
 
 	private void ensureOwnerAccessAllowed(Profile profile) {
-		if (profile.getUser() != null
-				&& !accountAccessService.isAccessAllowed(profile.getUser().getId())) {
+		if (!isOwnerAccessAllowed(profile)) {
 			throw new ProfileNotFoundException(profile.getId());
 		}
+	}
+
+	private boolean isOwnerAccessAllowed(Profile profile) {
+		return profile.getUser() == null
+				|| accountAccessService.isAccessAllowed(profile.getUser().getId());
 	}
 }

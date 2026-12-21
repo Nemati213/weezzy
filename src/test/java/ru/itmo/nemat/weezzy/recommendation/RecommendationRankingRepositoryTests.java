@@ -128,10 +128,10 @@ class RecommendationRankingRepositoryTests {
 
 		jdbcTemplate.update("""
 				INSERT INTO profiles (
-				    id, display_name, bio, telegram, faculty,
+				    id, username, display_name, bio, telegram, faculty,
 				    study_program, course, created_at, updated_at, status
 				)
-				SELECT (md5(? || number::text))::uuid,
+				SELECT (md5(? || number::text))::uuid, LEFT(MD5(random()::text), 20),
 				       'Load Candidate ' || number,
 				       'Load test profile',
 				       '@load_test',
@@ -177,9 +177,9 @@ class RecommendationRankingRepositoryTests {
 		UUID id = UUID.randomUUID();
 		jdbcTemplate.update("""
 				INSERT INTO profiles (
-				    id, display_name, bio, telegram, faculty,
+				    id, username, display_name, bio, telegram, faculty,
 				    study_program, course, created_at, updated_at, status
-				) VALUES (?, ?, 'Ranking test', '@ranking_test', ?,
+				) VALUES (?, LEFT(MD5(random()::text), 20), ?, 'Ranking test', '@ranking_test', ?,
 				          'Software Engineering', ?, CURRENT_TIMESTAMP,
 				          CURRENT_TIMESTAMP, ?)
 				""", id, displayName, faculty, course, status);

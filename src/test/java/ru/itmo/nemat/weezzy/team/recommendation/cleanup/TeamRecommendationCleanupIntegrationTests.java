@@ -87,8 +87,8 @@ class TeamRecommendationCleanupIntegrationTests {
 				VALUES (?, ?, 'unused', 'USER', ?)
 				""", user, user + "@test.local", now);
 		jdbc.update("""
-				INSERT INTO profiles (id, display_name, status, created_at, updated_at)
-				VALUES (?, 'Owner', 'ACTIVE', ?, ?)
+				INSERT INTO profiles (id, username, display_name, status, created_at, updated_at)
+				VALUES (?, LEFT(MD5(random()::text), 20), 'Owner', 'ACTIVE', ?, ?)
 				""", ownerProfile, now, now);
 	}
 

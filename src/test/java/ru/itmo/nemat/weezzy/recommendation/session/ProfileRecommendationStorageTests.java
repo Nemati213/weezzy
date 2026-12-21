@@ -316,8 +316,8 @@ class ProfileRecommendationStorageTests {
 	private UUID profile() {
 		UUID id = UUID.randomUUID();
 		jdbc.update("""
-				INSERT INTO profiles (id, display_name, status, created_at, updated_at)
-				VALUES (?, 'Person', 'ACTIVE', ?, ?)
+				INSERT INTO profiles (id, username, display_name, status, created_at, updated_at)
+				VALUES (?, LEFT(MD5(random()::text), 20), 'Person', 'ACTIVE', ?, ?)
 				""", id, now, now);
 		return id;
 	}

@@ -8,4 +8,8 @@ public class ProfileNotFoundException extends NotFoundException {
 	public ProfileNotFoundException(UUID id) {
 		super("Profile not found: " + id);
 	}
+
+	public ProfileNotFoundException(String username) {
+		super("Profile not found: @" + username);
+	}
 }

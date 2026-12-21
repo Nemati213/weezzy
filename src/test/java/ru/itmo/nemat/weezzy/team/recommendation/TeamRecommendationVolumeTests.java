@@ -99,8 +99,8 @@ class TeamRecommendationVolumeTests {
 				FROM generate_series(1, ?) n
 				""", TEAMS + MEMBERS + HISTORY_USERS + 1);
 		jdbc.update("""
-				INSERT INTO profiles (id, display_name, created_at, updated_at, status, user_id)
-				SELECT md5('profile' || n)::uuid, 'Volume ' || n, now(), now(), 'ACTIVE',
+				INSERT INTO profiles (id, username, display_name, created_at, updated_at, status, user_id)
+				SELECT md5('profile' || n)::uuid, LEFT(MD5(random()::text), 20), 'Volume ' || n, now(), now(), 'ACTIVE',
 				       md5('user' || n)::uuid
 				FROM generate_series(1, ?) n
 				""", TEAMS + MEMBERS + HISTORY_USERS + 1);

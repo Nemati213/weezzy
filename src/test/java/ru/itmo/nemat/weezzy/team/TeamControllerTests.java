@@ -123,6 +123,7 @@ class TeamControllerTests {
 				.andExpect(jsonPath("$.members.length()").value(1))
 				.andExpect(jsonPath("$.members[0].profileId").value(owner.id()))
 				.andExpect(jsonPath("$.members[0].displayName").value("Owner"))
+				.andExpect(jsonPath("$.members[0].username").isNotEmpty())
 				.andExpect(jsonPath("$.members[0].joinedAt").isNotEmpty())
 				.andExpect(jsonPath("$.members[0].photos[0].id").value(photoId.toString()))
 				.andExpect(jsonPath("$.members[0].photos[0].downloadUrl").isNotEmpty())

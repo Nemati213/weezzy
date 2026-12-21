@@ -107,8 +107,8 @@ class PeopleFeedVolumeTests {
 				""", PROFILES);
 		jdbc.update("""
 				INSERT INTO profiles
-				(id, display_name, course, created_at, updated_at, status, user_id)
-				SELECT md5('profile' || n)::uuid, 'Volume ' || n, n % 6 + 1, now(), now(),
+				(id, username, display_name, course, created_at, updated_at, status, user_id)
+				SELECT md5('profile' || n)::uuid, LEFT(MD5(random()::text), 20), 'Volume ' || n, n % 6 + 1, now(), now(),
 				       'ACTIVE', md5('user' || n)::uuid
 				FROM generate_series(1, ?) n
 				""", PROFILES);

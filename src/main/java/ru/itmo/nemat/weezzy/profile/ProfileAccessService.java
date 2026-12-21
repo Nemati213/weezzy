@@ -36,6 +36,24 @@ public class ProfileAccessService {
 				: ProfileResponse.from(targetProfile, photos);
 	}
 
+	@Transactional(readOnly = true)
+	public ProfileResponse findByUsernameForUser(UUID viewerUserId, String username) {
+		UUID targetProfileId = profileService.findOptionalVisibleByUsername(username)
+				.map(Profile::getId)
+				.filter(profileId -> !isBlockedForUser(viewerUserId, profileId))
+				.orElseThrow(() -> new ProfileNotFoundException(username));
+		return findByIdForUser(viewerUserId, targetProfileId);
+	}
+
+	private boolean isBlockedForUser(UUID viewerUserId, UUID targetProfileId) {
+		return profileService.findOptionalIdByUserId(viewerUserId)
+				.map(viewerProfileId -> blockService.isBlockedBetween(
+						viewerProfileId,
+						targetProfileId
+				))
+				.orElse(false);
+	}
+
 	private boolean canViewContact(
 			Profile viewerProfile,
 			Profile targetProfile

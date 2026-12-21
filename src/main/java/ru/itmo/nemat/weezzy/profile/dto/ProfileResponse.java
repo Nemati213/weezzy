@@ -12,6 +12,7 @@ import java.util.UUID;
 public record ProfileResponse(
 		UUID id,
 		String displayName,
+		String username,
 		String bio,
 		@JsonInclude(JsonInclude.Include.NON_NULL)
 		String telegram,
@@ -50,6 +51,7 @@ public record ProfileResponse(
 				null,
 				null,
 				null,
+				null,
 				ProfileStatus.HIDDEN,
 				null,
 				false,
@@ -66,6 +68,7 @@ public record ProfileResponse(
 		return new ProfileResponse(
 				profile.getId(),
 				profile.getDisplayName(),
+				profile.getUsername(),
 				profile.getBio(),
 				includeContact && !deleted ? profile.getTelegram() : null,
 				profile.getFaculty(),

@@ -4,8 +4,10 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+import ru.itmo.nemat.weezzy.profile.username.Usernames;
 import ru.itmo.nemat.weezzy.user.User;
 
 import java.time.LocalDateTime;
@@ -23,6 +25,12 @@ public class Profile {
 	@Size(max = 80)
 	@Column(nullable = false, length = 80)
 	private String displayName;
+
+	@Pattern(regexp = Usernames.PATTERN)
+	@Column(length = 20)
+	private String username;
+
+	private LocalDateTime usernameChangedAt;
 
 	@Size(max = 500)
 	@Column(length = 500)
@@ -65,6 +73,9 @@ public class Profile {
 		LocalDateTime now = LocalDateTime.now();
 		createdAt = now;
 		updatedAt = now;
+		if (username == null) {
+			username = Usernames.generate();
+		}
 	}
 
 	@PreUpdate

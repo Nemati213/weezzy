@@ -340,6 +340,7 @@ class ProfileBlockConcurrencyTests {
 	private UUID createProfile(String displayName) {
 		return profileService.create(new CreateProfileRequest(
 				displayName,
+				null,
 				"Created for block concurrency tests",
 				"@block_concurrency_test",
 				"FICT",

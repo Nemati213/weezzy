@@ -3,6 +3,7 @@ package ru.itmo.nemat.weezzy.profile;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -33,6 +34,9 @@ import ru.itmo.nemat.weezzy.profile.interest.ProfileInterestService;
 import ru.itmo.nemat.weezzy.profile.photo.ProfilePhotoService;
 import ru.itmo.nemat.weezzy.profile.photo.dto.ProfilePhotoResponse;
 import ru.itmo.nemat.weezzy.profile.skill.ProfileSkillService;
+import ru.itmo.nemat.weezzy.profile.username.UsernameService;
+import ru.itmo.nemat.weezzy.profile.username.Usernames;
+import ru.itmo.nemat.weezzy.profile.username.dto.UsernameAvailabilityResponse;
 import ru.itmo.nemat.weezzy.security.JwtAuthenticatedUser;
 import ru.itmo.nemat.weezzy.skill.Skill;
 import ru.itmo.nemat.weezzy.skill.dto.SkillResponse;
@@ -53,6 +57,7 @@ public class ProfileController {
 	private final ProfileInterestService profileInterestService;
 	private final ProfileGoalService profileGoalService;
 	private final ProfilePhotoService profilePhotoService;
+	private final UsernameService usernameService;
 
 	@PostMapping
 	public ResponseEntity<ProfileResponse> createProfile(
@@ -83,6 +88,32 @@ public class ProfileController {
 			@PathVariable UUID id
 	) {
 		return ResponseEntity.ok(accessService.findByIdForUser(authenticatedUser.id(), id));
+	}
+
+	@GetMapping("/by-username/{username}")
+	public ResponseEntity<ProfileResponse> getProfileByUsername(
+			@AuthenticationPrincipal JwtAuthenticatedUser authenticatedUser,
+			@PathVariable
+			@Pattern(regexp = Usernames.PATTERN, message = Usernames.MESSAGE)
+			String username
+	) {
+		return ResponseEntity.ok(accessService.findByUsernameForUser(
+				authenticatedUser.id(),
+				username
+		));
+	}
+
+	@GetMapping("/username-availability")
+	public ResponseEntity<UsernameAvailabilityResponse> getUsernameAvailability(
+			@AuthenticationPrincipal JwtAuthenticatedUser authenticatedUser,
+			@RequestParam
+			@Pattern(regexp = Usernames.PATTERN, message = Usernames.MESSAGE)
+			String username
+	) {
+		return ResponseEntity.ok(new UsernameAvailabilityResponse(
+				username,
+				usernameService.isAvailableForUser(authenticatedUser.id(), username)
+		));
 	}
 
 	@GetMapping

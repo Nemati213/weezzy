@@ -66,6 +66,8 @@ public class ProfileDeletionService {
 
 	private void anonymize(Profile profile) {
 		profile.setDisplayName(DELETED_DISPLAY_NAME);
+		profile.setUsername(null);
+		profile.setUsernameChangedAt(null);
 		profile.setBio(null);
 		profile.setTelegram(null);
 		profile.setFaculty(null);

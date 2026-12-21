@@ -148,6 +148,7 @@ class OnboardingConcurrencyTests {
 		String suffix = UUID.randomUUID().toString();
 		Profile profile = profileService.create(new CreateProfileRequest(
 				"Onboarding Concurrency",
+				null,
 				"Complete profile",
 				"@onboarding_concurrency",
 				"FICT",
@@ -178,6 +179,7 @@ class OnboardingConcurrencyTests {
 
 	private UpdateProfileRequest statusUpdate(ProfileStatus status) {
 		return new UpdateProfileRequest(
+				null,
 				null,
 				null,
 				null,

@@ -53,6 +53,20 @@ public interface ProfileRepository extends JpaRepository<Profile, UUID> {
 			""")
 	List<Profile> findAllVisible(@Param("now") LocalDateTime now);
 
+	@Query("""
+			SELECT profile
+			FROM Profile profile
+			WHERE LOWER(profile.username) = LOWER(:username)
+			""")
+	Optional<Profile> findByUsername(@Param("username") String username);
+
+	@Query("""
+			SELECT profile.id
+			FROM Profile profile
+			WHERE LOWER(profile.username) = LOWER(:username)
+			""")
+	Optional<UUID> findIdByUsername(@Param("username") String username);
+
 	boolean existsByUserId(UUID userId);
 	Optional<Profile> findByUserId(UUID userId);
 

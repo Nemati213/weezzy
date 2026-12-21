@@ -407,7 +407,7 @@ TeamRecommendationPositionResponse:
 - matchedSkillIds, unmatchedSkillIds: непересекающиеся списки, покрывающие skills
   позиции; порядок по UUID ASC. Не возвращать числовой «процент совместимости».
 
-members содержит profileId/displayName/positionId/positionName/joinedAt/photos;
+members содержит profileId/displayName/username/positionId/positionName/joinedAt/photos;
 photos использует ProfilePhotoResponse с ограниченным сроком downloadUrl.
 Новый тип team не копирует весь TeamResponse с неподходящими для отклика позициями.
 Карточка без options пропускается; recommendedTeamPositionId не бывает null.
@@ -433,6 +433,7 @@ Email, Telegram, userId и clientRequestId в карточках отсутст�
       "members": [{
         "profileId": "00000000-0000-4000-8000-000000000030",
         "displayName": "Алексей",
+        "username": "alexey",
         "positionId": "00000000-0000-4000-8000-000000000040",
         "positionName": "Дизайнер",
         "joinedAt": "2026-10-27T12:00:00",

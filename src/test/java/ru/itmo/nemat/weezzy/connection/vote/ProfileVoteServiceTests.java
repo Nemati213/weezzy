@@ -86,6 +86,7 @@ class ProfileVoteServiceTests {
 	private UUID createProfile(String displayName) {
 		return profileService.create(new CreateProfileRequest(
 				displayName,
+				null,
 				"Created for vote tests",
 				"@vote_test",
 				"FICT",

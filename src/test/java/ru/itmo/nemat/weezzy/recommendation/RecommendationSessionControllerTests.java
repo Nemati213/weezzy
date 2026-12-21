@@ -446,8 +446,8 @@ class RecommendationSessionControllerTests {
 			UUID id = UUID.randomUUID();
 			jdbc.update("""
 					INSERT INTO profiles
-					(id, display_name, telegram, course, status, created_at, updated_at)
-					VALUES (?, 'Person', '@person', ?, 'ACTIVE', ?, ?)
+					(id, username, display_name, telegram, course, status, created_at, updated_at)
+					VALUES (?, LEFT(MD5(random()::text), 20), 'Person', '@person', ?, 'ACTIVE', ?, ?)
 					""", id, course, now, now);
 			linkSkill(id);
 			ids.add(id);

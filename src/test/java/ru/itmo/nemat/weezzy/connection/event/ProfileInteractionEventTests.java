@@ -96,6 +96,7 @@ class ProfileInteractionEventTests {
 	private UUID createProfile(String displayName) {
 		return profileService.create(new CreateProfileRequest(
 				displayName,
+				null,
 				"Created for interaction event tests",
 				"@interaction_event_test",
 				"FICT",

@@ -541,8 +541,8 @@ class ProfileRecommendationSessionCreationTests {
 	private UUID profile() {
 		UUID id = UUID.randomUUID();
 		jdbc.update("""
-				INSERT INTO profiles (id, display_name, status, created_at, updated_at)
-				VALUES (?, 'Person', 'ACTIVE', ?, ?)
+				INSERT INTO profiles (id, username, display_name, status, created_at, updated_at)
+				VALUES (?, LEFT(MD5(random()::text), 20), 'Person', 'ACTIVE', ?, ?)
 				""", id, now, now);
 		return id;
 	}
@@ -556,8 +556,8 @@ class ProfileRecommendationSessionCreationTests {
 	private void candidates(int count) {
 		String prefix = UUID.randomUUID().toString();
 		jdbc.update("""
-				INSERT INTO profiles (id, display_name, status, created_at, updated_at)
-				SELECT md5(? || number)::uuid, 'Person', 'ACTIVE', ?, ?
+				INSERT INTO profiles (id, username, display_name, status, created_at, updated_at)
+				SELECT md5(? || number)::uuid, LEFT(MD5(random()::text), 20), 'Person', 'ACTIVE', ?, ?
 				FROM generate_series(1, ?) number
 				""", prefix, now, now, count);
 		jdbc.update("""
