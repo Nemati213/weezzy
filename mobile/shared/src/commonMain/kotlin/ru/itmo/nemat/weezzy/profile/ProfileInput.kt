@@ -5,14 +5,24 @@ import ru.itmo.nemat.weezzy.network.defaultMessage
 
 object ProfileInput {
     const val DISPLAY_NAME_MAX = 80
+    const val USERNAME_MIN = 3
     const val BIO_MAX = 500
     const val FACULTY_MAX = 120
     const val STUDY_PROGRAM_MAX = 160
     val COURSES = 1..6
+    private val usernamePattern = Regex("^[A-Za-z0-9_]{3,20}$")
     private val telegramPattern = Regex("^[A-Za-z0-9_]{5,32}$")
     private val telegramPrefixes = listOf(
         "https://t.me/", "http://t.me/", "t.me/", "https://telegram.me/", "telegram.me/", "@",
     )
+
+    fun normalizeUsername(input: String): String = input.trim().removePrefix("@")
+
+    fun usernameError(username: String): String? = when {
+        username.isEmpty() -> "Укажите ник"
+        !usernamePattern.matches(username) -> "Ник: 3–20 символов, латиница, цифры и _"
+        else -> null
+    }
 
     fun normalizeTelegram(input: String): String {
         var value = input.trim()
@@ -41,6 +51,22 @@ object ProfileInput {
 }
 
 object ProfileErrors {
+    const val USERNAME_TAKEN = "Этот ник занят, попробуйте другой"
+    private val usernameCooldown =
+        Regex("^Username can be changed again at: (\\d{4})-(\\d{2})-(\\d{2})")
+
+    fun username(error: Throwable, currentUsername: String?): String? {
+        val message = (error as? AppError.Http)?.takeIf { it.status == 409 }?.serverMessage
+            ?: return null
+        usernameCooldown.find(message)?.destructured?.let { (year, month, day) ->
+            return listOfNotNull(
+                "Сменить ник можно будет $day.$month.$year",
+                currentUsername?.let { "Пока оставьте @$it" },
+            ).joinToString(". ")
+        }
+        return if (message.startsWith("Username is not available")) USERNAME_TAKEN else null
+    }
+
     fun photo(error: Throwable): String = when {
         error is AppError.Http && error.status == 409 && error.serverMessage
             ?.contains("not found", ignoreCase = true) == true ->

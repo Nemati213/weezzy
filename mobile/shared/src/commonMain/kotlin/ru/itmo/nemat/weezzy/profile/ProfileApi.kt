@@ -21,6 +21,14 @@ class ProfileApi(private val client: HttpClient) {
     suspend fun profile(profileId: String): ProfileResponse =
         client.get("api/profiles/$profileId").body()
 
+    suspend fun profileByUsername(username: String): ProfileResponse =
+        client.get("api/profiles/by-username/$username").body()
+
+    suspend fun usernameAvailability(username: String): UsernameAvailabilityResponse =
+        client.get("api/profiles/username-availability") {
+            parameter("username", username)
+        }.body()
+
     suspend fun create(request: CreateProfileRequest): ProfileResponse =
         client.post("api/profiles") { setBody(request) }.body()
 

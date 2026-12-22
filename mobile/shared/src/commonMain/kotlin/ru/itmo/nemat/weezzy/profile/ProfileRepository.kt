@@ -1,16 +1,15 @@
 package ru.itmo.nemat.weezzy.profile
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ru.itmo.nemat.weezzy.network.AppError
 import ru.itmo.nemat.weezzy.network.apiCall
-import ru.itmo.nemat.weezzy.network.toAppError
 
 class PickedImage(val bytes: ByteArray, val contentType: String)
 
 data class ProfileDetails(
     val displayName: String,
+    val username: String?,
     val bio: String,
     val telegram: String,
     val faculty: String,
@@ -27,21 +26,16 @@ class ProfileRepository(
 
     suspend fun onboarding(): Result<OnboardingResponse> = apiCall { api.onboarding() }
 
-    suspend fun myProfile(): Result<ProfileResponse?> = try {
-        Result.success(api.myProfile())
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Throwable) {
-        val error = e.toAppError()
-        if (error is AppError.Http && error.status == 404) {
-            Result.success(null)
-        } else {
-            Result.failure(error)
-        }
-    }
+    suspend fun myProfile(): Result<ProfileResponse?> = notFoundAsNull { api.myProfile() }
 
     suspend fun profile(profileId: String): Result<ProfileResponse> =
         apiCall { api.profile(profileId) }
+
+    suspend fun findByUsername(username: String): Result<ProfileResponse?> =
+        notFoundAsNull { api.profileByUsername(username) }
+
+    suspend fun isUsernameAvailable(username: String): Result<Boolean> =
+        apiCall { api.usernameAvailability(username).available }
 
     suspend fun saveDetails(details: ProfileDetails, profileExists: Boolean): Result<ProfileResponse> =
         apiCall {
@@ -49,6 +43,7 @@ class ProfileRepository(
                 api.update(
                     UpdateProfileRequest(
                         displayName = details.displayName,
+                        username = details.username,
                         bio = details.bio,
                         telegram = details.telegram,
                         faculty = details.faculty,
@@ -60,6 +55,7 @@ class ProfileRepository(
                 api.create(
                     CreateProfileRequest(
                         displayName = details.displayName,
+                        username = details.username,
                         bio = details.bio,
                         telegram = details.telegram,
                         faculty = details.faculty,
@@ -113,6 +109,12 @@ class ProfileRepository(
 
     suspend fun deletePhoto(photoId: String): Result<Unit> =
         ignoringStatus(404) { api.deletePhoto(photoId) }
+
+    private suspend fun <T> notFoundAsNull(block: suspend () -> T): Result<T?> {
+        val result = apiCall { block() }
+        val error = result.exceptionOrNull()
+        return if (error is AppError.Http && error.status == 404) Result.success(null) else result
+    }
 
     private suspend fun ignoringStatus(status: Int, block: suspend () -> Unit): Result<Unit> {
         val result = apiCall { block() }

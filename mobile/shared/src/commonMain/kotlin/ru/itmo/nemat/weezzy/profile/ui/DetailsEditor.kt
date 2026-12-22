@@ -7,6 +7,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +17,7 @@ import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import ru.itmo.nemat.weezzy.designsystem.WeezzyChip
 import ru.itmo.nemat.weezzy.designsystem.WeezzyChipGroup
+import ru.itmo.nemat.weezzy.designsystem.WeezzyFieldType
 import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
@@ -25,8 +28,11 @@ import ru.itmo.nemat.weezzy.profile.ProfileErrors
 import ru.itmo.nemat.weezzy.profile.ProfileInput
 import ru.itmo.nemat.weezzy.profile.ProfileRepository
 
+enum class UsernameCheck { NONE, CHECKING, FREE, TAKEN }
+
 data class DetailsErrors(
     val displayName: String? = null,
+    val username: String? = null,
     val bio: String? = null,
     val telegram: String? = null,
     val faculty: String? = null,
@@ -34,7 +40,8 @@ data class DetailsErrors(
     val course: String? = null,
 ) {
     val isEmpty: Boolean
-        get() = listOf(displayName, bio, telegram, faculty, studyProgram, course).all { it == null }
+        get() = listOf(displayName, username, bio, telegram, faculty, studyProgram, course)
+            .all { it == null }
 }
 
 data class DetailsUiState(
@@ -42,6 +49,9 @@ data class DetailsUiState(
     val loadError: String? = null,
     val profileExists: Boolean = false,
     val displayName: String = "",
+    val username: String = "",
+    val currentUsername: String? = null,
+    val usernameCheck: UsernameCheck = UsernameCheck.NONE,
     val bio: String = "",
     val telegram: String = "",
     val faculty: String = "",
@@ -57,6 +67,7 @@ class DetailsViewModel(private val repository: ProfileRepository) : ViewModel() 
 
     private val _state = MutableStateFlow(DetailsUiState())
     val state: StateFlow<DetailsUiState> = _state.asStateFlow()
+    private var usernameJob: Job? = null
 
     init {
         load()
@@ -75,6 +86,8 @@ class DetailsViewModel(private val repository: ProfileRepository) : ViewModel() 
                                 loading = false,
                                 profileExists = true,
                                 displayName = profile.displayName,
+                                username = profile.username.orEmpty(),
+                                currentUsername = profile.username,
                                 bio = profile.bio.orEmpty(),
                                 telegram = profile.telegram.orEmpty(),
                                 faculty = profile.faculty.orEmpty(),
@@ -92,6 +105,24 @@ class DetailsViewModel(private val repository: ProfileRepository) : ViewModel() 
 
     fun onDisplayName(value: String) =
         _state.update { it.copy(displayName = value, errors = it.errors.copy(displayName = null)) }
+
+    fun onUsername(value: String) {
+        usernameJob?.cancel()
+        val username = ProfileInput.normalizeUsername(value)
+        val error = ProfileInput.usernameError(username)
+        val needsCheck = error == null && username != _state.value.currentUsername
+        _state.update {
+            it.copy(
+                username = username,
+                usernameCheck = if (needsCheck) UsernameCheck.CHECKING else UsernameCheck.NONE,
+                errors = it.errors.copy(
+                    username = error.takeIf { username.length >= ProfileInput.USERNAME_MIN },
+                ),
+                saveError = null,
+            )
+        }
+        if (needsCheck) usernameJob = viewModelScope.launch { checkUsername(username) }
+    }
 
     fun onBio(value: String) = _state.update { it.copy(bio = value, errors = it.errors.copy(bio = null)) }
 
@@ -114,39 +145,85 @@ class DetailsViewModel(private val repository: ProfileRepository) : ViewModel() 
             _state.update { it.copy(errors = errors) }
             return
         }
+        usernameJob?.cancel()
         val details = ProfileDetails(
             displayName = current.displayName.trim(),
+            username = current.username.takeIf { it.isNotEmpty() && it != current.currentUsername },
             bio = current.bio.trim(),
             telegram = ProfileInput.normalizeTelegram(current.telegram),
             faculty = current.faculty.trim(),
             studyProgram = current.studyProgram.trim(),
             course = current.course ?: return,
         )
-        _state.update { it.copy(saving = true, saveError = null) }
+        _state.update {
+            it.copy(
+                saving = true,
+                saveError = null,
+                errors = errors,
+                usernameCheck = UsernameCheck.NONE,
+            )
+        }
         viewModelScope.launch {
             repository.saveDetails(details, current.profileExists)
-                .onSuccess {
+                .onSuccess { profile ->
                     _state.update {
                         it.copy(
                             saving = false,
                             profileExists = true,
+                            username = profile.username ?: it.username,
+                            currentUsername = profile.username ?: it.currentUsername,
                             telegram = details.telegram,
                             saved = true,
                         )
                     }
                 }
-                .onFailure { error ->
-                    _state.update { it.copy(saving = false, saveError = ProfileErrors.common(error)) }
-                }
+                .onFailure { error -> onSaveFailed(error) }
         }
     }
 
     fun onSavedHandled() = _state.update { it.copy(saved = false) }
 
+    private suspend fun checkUsername(username: String) {
+        delay(USERNAME_CHECK_DELAY_MS)
+        val available = repository.isUsernameAvailable(username).getOrNull()
+        _state.update {
+            it.copy(
+                usernameCheck = when (available) {
+                    true -> UsernameCheck.FREE
+                    false -> UsernameCheck.TAKEN
+                    null -> UsernameCheck.NONE
+                },
+                errors = it.errors.copy(
+                    username = ProfileErrors.USERNAME_TAKEN.takeIf { available == false },
+                ),
+            )
+        }
+    }
+
+    private fun onSaveFailed(error: Throwable) {
+        val usernameError = ProfileErrors.username(error, _state.value.currentUsername)
+        _state.update {
+            it.copy(
+                saving = false,
+                errors = it.errors.copy(username = usernameError),
+                saveError = if (usernameError != null) {
+                    "Изменения не сохранены: проверьте ник"
+                } else {
+                    ProfileErrors.common(error)
+                },
+            )
+        }
+    }
+
     private fun validate(state: DetailsUiState) = DetailsErrors(
         displayName = ProfileInput.requiredTextError(
             state.displayName, ProfileInput.DISPLAY_NAME_MAX, "Как к вам обращаться?",
         ),
+        username = when {
+            state.usernameCheck == UsernameCheck.TAKEN -> ProfileErrors.USERNAME_TAKEN
+            state.username.isEmpty() && state.currentUsername == null -> null
+            else -> ProfileInput.usernameError(state.username)
+        },
         bio = ProfileInput.requiredTextError(
             state.bio, ProfileInput.BIO_MAX, "Расскажите пару слов о себе",
         ),
@@ -159,6 +236,24 @@ class DetailsViewModel(private val repository: ProfileRepository) : ViewModel() 
         ),
         course = if (state.course == null) "Выберите курс" else null,
     )
+
+    private companion object {
+        const val USERNAME_CHECK_DELAY_MS = 400L
+    }
+}
+
+private fun DetailsUiState.usernameHint(): String = when (usernameCheck) {
+    UsernameCheck.CHECKING -> "Проверяем, свободен ли ник…"
+    UsernameCheck.FREE -> if (currentUsername == null) {
+        "Ник свободен"
+    } else {
+        "Ник свободен. Менять его можно раз в 30 дней"
+    }
+    UsernameCheck.NONE, UsernameCheck.TAKEN -> if (currentUsername == null) {
+        "По нему вас смогут найти. Можно придумать позже"
+    } else {
+        "По нему вас могут найти"
+    }
 }
 
 @Composable
@@ -199,6 +294,15 @@ fun DetailsEditor(
             onValueChange = viewModel::onDisplayName,
             label = "Имя",
             error = state.errors.displayName,
+            enabled = enabled,
+        )
+        WeezzyTextField(
+            value = state.username,
+            onValueChange = viewModel::onUsername,
+            label = "Ник",
+            type = WeezzyFieldType.USERNAME,
+            error = state.errors.username,
+            supportingText = state.usernameHint(),
             enabled = enabled,
         )
         WeezzyTextField(

@@ -10,6 +10,7 @@ import ru.itmo.nemat.weezzy.fail
 import ru.itmo.nemat.weezzy.noContent
 import ru.itmo.nemat.weezzy.ok
 import ru.itmo.nemat.weezzy.recommendation.profileJson
+import ru.itmo.nemat.weezzy.recommendation.voteJson
 import ru.itmo.nemat.weezzy.runViewModelTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +24,7 @@ class UserProfileViewModelTest {
     private val profilePath = "/api/profiles/p1"
     private val matchPath = "/api/matches/p1"
     private val blockPath = "/api/blocks/p1"
+    private val votePath = "/api/votes/p1"
 
     private fun TestApp.viewModel(matched: Boolean = false) =
         UserProfileViewModel("p1", matched, profileRepository, connectionRepository)
@@ -81,6 +83,145 @@ class UserProfileViewModelTest {
         advanceUntilIdle()
         assertNull(viewModel.state.value.error)
         assertEquals("p1", viewModel.state.value.profile?.id)
+    }
+
+    @Test
+    fun likeIsSentOnceAndCanBeUndone() = runViewModelTest {
+        val app = TestApp()
+        app.backend.on(HttpMethod.Get, profilePath, ok(profileJson("p1", myVote = "PASS")))
+        app.backend.on(HttpMethod.Post, votePath, ok(voteJson("p1")))
+        app.backend.on(HttpMethod.Delete, votePath, noContent())
+        val viewModel = app.viewModel()
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.liked)
+        viewModel.undoLike()
+        assertFalse(viewModel.state.value.voting)
+
+        viewModel.like()
+        viewModel.like()
+        viewModel.requestBlock()
+        assertTrue(viewModel.state.value.voting)
+        assertNull(viewModel.state.value.confirming)
+        advanceUntilIdle()
+        viewModel.like()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.liked)
+        assertFalse(viewModel.state.value.matched)
+        assertFalse(viewModel.state.value.voting)
+        assertEquals(
+            """{"action":"LIKE"}""",
+            app.backend.calls(HttpMethod.Post, votePath).single().body,
+        )
+        assertEquals(1, app.backend.calls(HttpMethod.Get, profilePath).size)
+
+        viewModel.undoLike()
+        viewModel.undoLike()
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.liked)
+        assertEquals(1, app.backend.calls(HttpMethod.Delete, votePath).size)
+    }
+
+    @Test
+    fun earlierLikeIsShownAfterLoading() = runViewModelTest {
+        val app = TestApp()
+        app.backend.on(HttpMethod.Get, profilePath, ok(profileJson("p1", myVote = "LIKE")))
+        val viewModel = app.viewModel()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.liked)
+        viewModel.like()
+        advanceUntilIdle()
+        assertTrue(app.backend.calls(HttpMethod.Post, votePath).isEmpty())
+    }
+
+    @Test
+    fun mutualLikeOpensContact() = runViewModelTest {
+        val app = TestApp()
+        var telegram: String? = null
+        app.backend.on(HttpMethod.Get, profilePath) { ok(profileJson("p1", telegram = telegram)) }
+        app.backend.on(HttpMethod.Post, votePath) {
+            telegram = "tg_p1"
+            ok(voteJson("p1", matched = true))
+        }
+        val viewModel = app.viewModel()
+        advanceUntilIdle()
+
+        viewModel.like()
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertTrue(state.matched)
+        assertTrue(state.justMatched)
+        assertEquals("tg_p1", state.profile?.telegram)
+        viewModel.undoLike()
+        advanceUntilIdle()
+        assertTrue(app.backend.calls(HttpMethod.Delete, votePath).isEmpty())
+    }
+
+    @Test
+    fun mutualLikeSurvivesFailedReload() = runViewModelTest {
+        val app = TestApp()
+        app.backend.on(HttpMethod.Get, profilePath, ok(profileJson("p1")))
+        app.backend.on(HttpMethod.Post, votePath, ok(voteJson("p1", matched = true)))
+        val viewModel = app.viewModel()
+        advanceUntilIdle()
+        app.backend.on(HttpMethod.Get, profilePath, fail(500))
+
+        viewModel.like()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.matched)
+        assertEquals("p1", viewModel.state.value.profile?.id)
+        assertNull(viewModel.state.value.actionError)
+    }
+
+    @Test
+    fun failedLikeKeepsPreviousVoteWithMessage() = runViewModelTest {
+        val app = TestApp()
+        app.backend.on(HttpMethod.Get, profilePath, ok(profileJson("p1")))
+        app.backend.on(HttpMethod.Post, votePath) { throw IOException("offline") }
+        val viewModel = app.viewModel()
+        advanceUntilIdle()
+
+        viewModel.like()
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.liked)
+        assertFalse(viewModel.state.value.voting)
+        assertEquals(
+            "Нет соединения — ответ не сохранился. Попробуйте ещё раз",
+            viewModel.state.value.actionError,
+        )
+
+        listOf(
+            403 to ConnectionErrors.PROFILE_UNAVAILABLE,
+            404 to ConnectionErrors.PROFILE_UNAVAILABLE,
+            409 to ConnectionErrors.PROFILE_DELETED,
+        ).forEach { (status, message) ->
+            app.backend.on(HttpMethod.Post, votePath, fail(status))
+            viewModel.like()
+            assertNull(viewModel.state.value.actionError)
+            advanceUntilIdle()
+            assertEquals(message, viewModel.state.value.actionError)
+        }
+    }
+
+    @Test
+    fun failedUndoKeepsLike() = runViewModelTest {
+        val app = TestApp()
+        app.backend.on(HttpMethod.Get, profilePath, ok(profileJson("p1", myVote = "LIKE")))
+        app.backend.on(HttpMethod.Delete, votePath, fail(500))
+        val viewModel = app.viewModel()
+        advanceUntilIdle()
+
+        viewModel.undoLike()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.liked)
+        assertEquals(
+            "Сервер временно недоступен. Попробуйте позже",
+            viewModel.state.value.actionError,
+        )
     }
 
     @Test

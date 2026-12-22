@@ -19,6 +19,12 @@ object ConnectionErrors {
         else -> AppError.Unexpected(error).defaultMessage()
     }
 
+    fun profileVote(error: Throwable): String = when {
+        error is AppError.Http && error.status == 403 -> PROFILE_UNAVAILABLE
+        isTargetUnavailable(error) -> profileAction(error)
+        else -> vote(error)
+    }
+
     fun profileAction(error: Throwable): String = when {
         error is AppError.Http && error.status == 404 -> PROFILE_UNAVAILABLE
         error is AppError.Http && error.status == 409 -> PROFILE_DELETED

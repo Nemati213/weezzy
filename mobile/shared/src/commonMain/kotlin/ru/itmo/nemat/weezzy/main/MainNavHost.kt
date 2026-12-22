@@ -37,6 +37,7 @@ import ru.itmo.nemat.weezzy.profile.ui.EditSectionScreen
 import ru.itmo.nemat.weezzy.profile.ui.MyProfileScreen
 import ru.itmo.nemat.weezzy.profile.ui.ProfileSection
 import ru.itmo.nemat.weezzy.profile.ui.UserProfileScreen
+import ru.itmo.nemat.weezzy.profile.ui.UserSearchScreen
 import ru.itmo.nemat.weezzy.recommendation.ui.PeopleFeedScreen
 
 @Serializable
@@ -53,6 +54,9 @@ data class EditSectionRoute(val section: String)
 
 @Serializable
 data object MatchesRoute
+
+@Serializable
+data object UserSearchRoute
 
 @Serializable
 data object NotificationsRoute
@@ -151,6 +155,7 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
             navigation<HomeGraph>(startDestination = PeopleRoute) {
                 composable<PeopleRoute> {
                     PeopleFeedScreen(
+                        onOpenSearch = { navController.navigate(UserSearchRoute) },
                         onOpenMatches = { navController.navigate(MatchesRoute) },
                         onOpenProfile = { id -> navController.navigate(UserProfileRoute(id, matched = true)) },
                     )
@@ -158,6 +163,12 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
                 composable<MatchesRoute> {
                     MatchesScreen(
                         onOpenProfile = { id -> navController.navigate(UserProfileRoute(id, matched = true)) },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable<UserSearchRoute> {
+                    UserSearchScreen(
+                        onOpenProfile = { id -> navController.navigate(UserProfileRoute(id)) },
                         onBack = { navController.popBackStack() },
                     )
                 }

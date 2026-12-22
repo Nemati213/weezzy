@@ -317,7 +317,7 @@ fun WeezzyTextButton(
     }
 }
 
-enum class WeezzyFieldType { TEXT, EMAIL, PASSWORD, NEW_PASSWORD }
+enum class WeezzyFieldType { TEXT, USERNAME, EMAIL, PASSWORD, NEW_PASSWORD }
 
 @Composable
 fun WeezzyTextField(
@@ -339,13 +339,18 @@ fun WeezzyTextField(
         WeezzyFieldType.EMAIL -> ContentType.EmailAddress
         WeezzyFieldType.PASSWORD -> ContentType.Password
         WeezzyFieldType.NEW_PASSWORD -> ContentType.NewPassword
-        WeezzyFieldType.TEXT -> null
+        WeezzyFieldType.TEXT, WeezzyFieldType.USERNAME -> null
     }
 
     TextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
+        prefix = if (type == WeezzyFieldType.USERNAME) {
+            { Text("@") }
+        } else {
+            null
+        },
         modifier = modifier
             .fillMaxWidth()
             .then(
@@ -395,6 +400,7 @@ fun WeezzyTextField(
             keyboardType = when (type) {
                 WeezzyFieldType.EMAIL -> KeyboardType.Email
                 WeezzyFieldType.PASSWORD, WeezzyFieldType.NEW_PASSWORD -> KeyboardType.Password
+                WeezzyFieldType.USERNAME -> KeyboardType.Ascii
                 WeezzyFieldType.TEXT -> KeyboardType.Text
             },
             imeAction = imeAction,

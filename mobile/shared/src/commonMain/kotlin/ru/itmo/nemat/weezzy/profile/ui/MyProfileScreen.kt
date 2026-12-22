@@ -41,7 +41,7 @@ import ru.itmo.nemat.weezzy.profile.ProfileRepository
 import ru.itmo.nemat.weezzy.profile.ProfileResponse
 import ru.itmo.nemat.weezzy.profile.ProfileStatus
 import ru.itmo.nemat.weezzy.profile.SignalKind
-import ru.itmo.nemat.weezzy.profile.studyLine
+import ru.itmo.nemat.weezzy.profile.headerSubtitle
 
 enum class ProfileSection { DETAILS, PHOTOS, SKILLS, INTERESTS, GOALS }
 
@@ -123,7 +123,7 @@ fun MyProfileScreen(
     WeezzyScreen {
         WeezzyHeader(
             title = profile.displayName,
-            subtitle = profile.studyLine().ifBlank { null },
+            subtitle = profile.headerSubtitle(),
         )
         if (profile.status != ProfileStatus.ACTIVE) {
             WeezzyMessage(

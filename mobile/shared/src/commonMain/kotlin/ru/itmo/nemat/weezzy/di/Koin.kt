@@ -44,6 +44,7 @@ import ru.itmo.nemat.weezzy.profile.ui.MyProfileViewModel
 import ru.itmo.nemat.weezzy.profile.ui.PhotosViewModel
 import ru.itmo.nemat.weezzy.profile.ui.SignalsViewModel
 import ru.itmo.nemat.weezzy.profile.ui.UserProfileViewModel
+import ru.itmo.nemat.weezzy.profile.ui.UserSearchViewModel
 import ru.itmo.nemat.weezzy.recommendation.RecommendationApi
 import ru.itmo.nemat.weezzy.recommendation.RecommendationRepository
 import ru.itmo.nemat.weezzy.recommendation.ui.PeopleFeedViewModel
@@ -93,6 +94,7 @@ private val profileModule = module {
     viewModelOf(::DetailsViewModel)
     viewModelOf(::PhotosViewModel)
     viewModelOf(::MyProfileViewModel)
+    viewModelOf(::UserSearchViewModel)
     viewModel { params -> SignalsViewModel(params.get(), get()) }
 }
 

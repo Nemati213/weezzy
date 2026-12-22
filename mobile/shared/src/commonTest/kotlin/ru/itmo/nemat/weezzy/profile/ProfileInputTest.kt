@@ -26,6 +26,26 @@ class ProfileInputTest {
     }
 
     @Test
+    fun usernameFollowsBackendRules() {
+        assertEquals("Nemat_1", ProfileInput.normalizeUsername(" @Nemat_1 "))
+        assertNull(ProfileInput.usernameError("abc"))
+        assertNull(ProfileInput.usernameError("x".repeat(20)))
+        assertNotNull(ProfileInput.usernameError(""))
+        assertNotNull(ProfileInput.usernameError("ab"))
+        assertNotNull(ProfileInput.usernameError("x".repeat(21)))
+        assertNotNull(ProfileInput.usernameError("ник_ник"))
+        assertNotNull(ProfileInput.usernameError("a-b-c"))
+    }
+
+    @Test
+    fun headerShowsUsernameAboveStudyLine() {
+        val profile = ProfileResponse(id = "p1", displayName = "Саша", username = "sasha", course = 2)
+        assertEquals("@sasha\n2 курс", profile.headerSubtitle())
+        assertEquals("2 курс", profile.copy(username = null).headerSubtitle())
+        assertNull(profile.copy(username = null, course = null).headerSubtitle())
+    }
+
+    @Test
     fun requiredTextRespectsBackendLimits() {
         assertNotNull(ProfileInput.requiredTextError("   ", ProfileInput.BIO_MAX, "empty"))
         assertNull(ProfileInput.requiredTextError("x".repeat(500), ProfileInput.BIO_MAX, "empty"))

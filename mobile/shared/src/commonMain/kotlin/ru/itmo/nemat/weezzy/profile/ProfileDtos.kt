@@ -1,6 +1,7 @@
 package ru.itmo.nemat.weezzy.profile
 
 import kotlinx.serialization.Serializable
+import ru.itmo.nemat.weezzy.connection.ProfileVoteAction
 
 @Serializable
 enum class ProfileStatus { DRAFT, ACTIVE, HIDDEN, DELETED }
@@ -32,6 +33,7 @@ data class ProfilePhotoResponse(
 data class ProfileResponse(
     val id: String,
     val displayName: String,
+    val username: String? = null,
     val bio: String? = null,
     val telegram: String? = null,
     val faculty: String? = null,
@@ -41,11 +43,13 @@ data class ProfileResponse(
     val userId: String? = null,
     val deleted: Boolean = false,
     val photos: List<ProfilePhotoResponse> = emptyList(),
+    val myVote: ProfileVoteAction? = null,
 )
 
 @Serializable
 data class CreateProfileRequest(
     val displayName: String,
+    val username: String? = null,
     val bio: String,
     val telegram: String,
     val faculty: String,
@@ -56,6 +60,7 @@ data class CreateProfileRequest(
 @Serializable
 data class UpdateProfileRequest(
     val displayName: String? = null,
+    val username: String? = null,
     val bio: String? = null,
     val telegram: String? = null,
     val faculty: String? = null,
@@ -63,6 +68,9 @@ data class UpdateProfileRequest(
     val course: Int? = null,
     val status: ProfileStatus? = null,
 )
+
+@Serializable
+data class UsernameAvailabilityResponse(val username: String, val available: Boolean)
 
 @Serializable
 data class CatalogItem(
@@ -111,3 +119,8 @@ fun ProfileResponse.studyLine(): String = listOfNotNull(
     faculty,
     studyProgram,
 ).joinToString(" · ")
+
+fun ProfileResponse.headerSubtitle(): String? = listOfNotNull(
+    username?.let { "@$it" },
+    studyLine().ifBlank { null },
+).joinToString("\n").ifBlank { null }

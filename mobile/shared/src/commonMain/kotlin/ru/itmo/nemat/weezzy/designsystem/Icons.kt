@@ -63,6 +63,10 @@ object WeezzyIcons {
         icon("Undo", "M4,4v6h6M4,10a8.3,8.3 0 1 1 1,7")
     }
 
+    val Search: ImageVector by lazy {
+        icon("Search", "M3.8,10.6a6.8,6.8 0 1 0 13.6,0a6.8,6.8 0 1 0 -13.6,0zM15.6,15.6L20.7,20.7")
+    }
+
     val Forward: ImageVector by lazy {
         icon("Forward", "M9,6l6,6 -6,6")
     }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -488,6 +489,7 @@ class PeopleFeedViewModel(
 
 @Composable
 fun PeopleFeedScreen(
+    onOpenSearch: () -> Unit,
     onOpenMatches: () -> Unit,
     onOpenProfile: (String) -> Unit,
     viewModel: PeopleFeedViewModel = koinViewModel(),
@@ -530,7 +532,7 @@ fun PeopleFeedScreen(
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            FeedTopBar(onOpenMatches)
+            FeedTopBar(onOpenSearch, onOpenMatches)
             state.notice?.let { NoticeMessage(it) }
         }
     }
@@ -628,7 +630,7 @@ private fun FeedWindow.tailKey() = TAIL_KEY_PREFIX + cards.lastOrNull()?.entryId
 private fun String.isTailKey() = startsWith(TAIL_KEY_PREFIX)
 
 @Composable
-private fun FeedTopBar(onOpenMatches: () -> Unit) {
+private fun FeedTopBar(onOpenSearch: () -> Unit, onOpenMatches: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -638,9 +640,16 @@ private fun FeedTopBar(onOpenMatches: () -> Unit) {
                 end = WeezzyTheme.spacing.xs,
             ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         WeezzyLogo(tint = WeezzyTheme.photo.content)
+        Spacer(modifier = Modifier.weight(1f))
+        WeezzyIconButton(
+            WeezzyIcons.Search,
+            contentDescription = "Поиск по нику",
+            onClick = onOpenSearch,
+            tint = WeezzyTheme.photo.content,
+            iconSize = 26.dp,
+        )
         WeezzyIconButton(
             WeezzyIcons.Matches,
             contentDescription = "Матчи",

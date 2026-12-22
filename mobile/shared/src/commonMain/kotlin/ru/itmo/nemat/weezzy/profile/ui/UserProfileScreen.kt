@@ -38,6 +38,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import ru.itmo.nemat.weezzy.connection.ConnectionErrors
 import ru.itmo.nemat.weezzy.connection.ConnectionRepository
+import ru.itmo.nemat.weezzy.connection.ProfileVoteAction
 import ru.itmo.nemat.weezzy.designsystem.WeezzyBackButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyConfirmDialog
 import ru.itmo.nemat.weezzy.designsystem.WeezzyHeader
@@ -48,13 +49,14 @@ import ru.itmo.nemat.weezzy.designsystem.WeezzyMessageKind
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPhotoScrim
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
+import ru.itmo.nemat.weezzy.designsystem.WeezzySecondaryButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
 import ru.itmo.nemat.weezzy.network.AppError
 import ru.itmo.nemat.weezzy.profile.ProfileErrors
 import ru.itmo.nemat.weezzy.profile.ProfileInput
 import ru.itmo.nemat.weezzy.profile.ProfileRepository
 import ru.itmo.nemat.weezzy.profile.ProfileResponse
-import ru.itmo.nemat.weezzy.profile.studyLine
+import ru.itmo.nemat.weezzy.profile.headerSubtitle
 
 enum class UserProfileAction { UNMATCH, BLOCK }
 
@@ -67,7 +69,12 @@ data class UserProfileUiState(
     val running: UserProfileAction? = null,
     val actionError: String? = null,
     val closed: Boolean = false,
-)
+    val voting: Boolean = false,
+    val justMatched: Boolean = false,
+) {
+    val idle: Boolean get() = running == null && !voting
+    val liked: Boolean get() = profile?.myVote == ProfileVoteAction.LIKE
+}
 
 class UserProfileViewModel(
     private val profileId: String,
@@ -108,6 +115,42 @@ class UserProfileViewModel(
         }
     }
 
+    fun like() {
+        val state = _state.value
+        if (state.profile == null || !state.idle || state.matched || state.liked) return
+        _state.update { it.copy(voting = true, actionError = null) }
+        viewModelScope.launch {
+            connections.vote(profileId, ProfileVoteAction.LIKE)
+                .onSuccess { vote ->
+                    val opened = if (vote.matched) profiles.profile(profileId).getOrNull() else null
+                    _state.update {
+                        it.copy(
+                            voting = false,
+                            profile = (opened ?: it.profile)?.copy(myVote = ProfileVoteAction.LIKE),
+                            matched = vote.matched,
+                            justMatched = vote.matched,
+                        )
+                    }
+                }
+                .onFailure { error -> onVoteFailed(ConnectionErrors.profileVote(error)) }
+        }
+    }
+
+    fun undoLike() {
+        val state = _state.value
+        if (!state.idle || state.matched || !state.liked) return
+        _state.update { it.copy(voting = true, actionError = null) }
+        viewModelScope.launch {
+            connections.removeVote(profileId)
+                .onSuccess {
+                    _state.update {
+                        it.copy(voting = false, profile = it.profile?.copy(myVote = null))
+                    }
+                }
+                .onFailure { error -> onVoteFailed(ConnectionErrors.removeVote(error)) }
+        }
+    }
+
     fun requestUnmatch() = request(UserProfileAction.UNMATCH)
 
     fun requestBlock() = request(UserProfileAction.BLOCK)
@@ -140,9 +183,13 @@ class UserProfileViewModel(
         _state.update { it.copy(closed = false) }
     }
 
+    private fun onVoteFailed(message: String) {
+        _state.update { it.copy(voting = false, actionError = message) }
+    }
+
     private fun request(action: UserProfileAction) {
         val state = _state.value
-        if (state.profile == null || state.running != null) return
+        if (state.profile == null || !state.idle) return
         if (action == UserProfileAction.UNMATCH && !state.matched) return
         _state.update { it.copy(confirming = action, actionError = null) }
     }
@@ -194,6 +241,8 @@ fun UserProfileScreen(
         profile = profile,
         state = state,
         onBack = onBack,
+        onLike = viewModel::like,
+        onUndoLike = viewModel::undoLike,
         onOpenTelegram = { telegram ->
             runCatching { uriHandler.openUri(ProfileInput.telegramUrl(telegram)) }
         },
@@ -230,6 +279,8 @@ private fun UserProfileContent(
     profile: ProfileResponse,
     state: UserProfileUiState,
     onBack: () -> Unit,
+    onLike: () -> Unit,
+    onUndoLike: () -> Unit,
     onOpenTelegram: (String) -> Unit,
     onUnmatch: () -> Unit,
     onReport: () -> Unit,
@@ -263,13 +314,17 @@ private fun UserProfileContent(
             ) {
                 WeezzyHeader(
                     title = profile.displayName,
-                    subtitle = profile.studyLine().ifBlank { null },
+                    subtitle = profile.headerSubtitle(),
                 )
                 profile.bio?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = WeezzyTheme.typography.bodyLarge)
                 }
                 state.actionError?.let { WeezzyMessage(it) }
-                TelegramBlock(profile.telegram, state.matched, onOpenTelegram)
+                if (state.matched) {
+                    MatchedContact(profile.telegram, state.justMatched, onOpenTelegram)
+                } else {
+                    LikeBlock(state, onLike, onUndoLike)
+                }
                 ProfileActions(state, onUnmatch, onReport, onBlock)
             }
         }
@@ -285,7 +340,17 @@ private fun UserProfileContent(
 }
 
 @Composable
-private fun TelegramBlock(telegram: String?, matched: Boolean, onOpen: (String) -> Unit) {
+private fun MatchedContact(telegram: String?, justMatched: Boolean, onOpen: (String) -> Unit) {
+    if (justMatched) {
+        WeezzyMessage(
+            if (telegram != null) {
+                "Это взаимно! Теперь можно написать"
+            } else {
+                "Это взаимно! Telegram — в списке матчей"
+            },
+            kind = WeezzyMessageKind.SUCCESS,
+        )
+    }
     if (telegram != null) {
         Text(
             "Telegram: @$telegram",
@@ -293,11 +358,32 @@ private fun TelegramBlock(telegram: String?, matched: Boolean, onOpen: (String) 
             color = WeezzyTheme.colors.onSurfaceVariant,
         )
         WeezzyPrimaryButton(text = "Написать в Telegram", onClick = { onOpen(telegram) })
-    } else if (!matched) {
-        Text(
-            "Telegram станет виден, когда симпатия окажется взаимной",
-            style = WeezzyTheme.typography.bodyMedium,
-            color = WeezzyTheme.colors.onSurfaceVariant,
+    }
+}
+
+@Composable
+private fun LikeBlock(state: UserProfileUiState, onLike: () -> Unit, onUndoLike: () -> Unit) {
+    Text(
+        if (state.liked) {
+            "Лайк отправлен. Telegram станет виден, когда симпатия окажется взаимной"
+        } else {
+            "Telegram станет виден, когда симпатия окажется взаимной"
+        },
+        style = WeezzyTheme.typography.bodyMedium,
+        color = WeezzyTheme.colors.onSurfaceVariant,
+    )
+    if (state.liked) {
+        WeezzySecondaryButton(
+            text = if (state.voting) "Отменяем…" else "Отменить лайк",
+            onClick = onUndoLike,
+            enabled = state.idle,
+        )
+    } else {
+        WeezzyPrimaryButton(
+            text = "Познакомиться",
+            onClick = onLike,
+            enabled = state.running == null,
+            loading = state.voting,
         )
     }
 }
@@ -309,7 +395,7 @@ private fun ProfileActions(
     onReport: () -> Unit,
     onBlock: () -> Unit,
 ) {
-    val idle = state.running == null
+    val idle = state.idle
     Column(modifier = Modifier.padding(top = WeezzyTheme.spacing.sm)) {
         if (state.matched) {
             WeezzyListRow(
