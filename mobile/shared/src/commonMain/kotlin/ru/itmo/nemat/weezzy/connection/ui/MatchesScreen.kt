@@ -1,24 +1,10 @@
 package ru.itmo.nemat.weezzy.connection.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,11 +19,14 @@ import org.koin.compose.viewmodel.koinViewModel
 import ru.itmo.nemat.weezzy.connection.ConnectionRepository
 import ru.itmo.nemat.weezzy.connection.ProfileMatchResponse
 import ru.itmo.nemat.weezzy.designsystem.WeezzyAvatar
-import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
-import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
-import ru.itmo.nemat.weezzy.designsystem.WeezzySecondaryButton
-import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
-import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
+import ru.itmo.nemat.weezzy.designsystem.WeezzyBackButton
+import ru.itmo.nemat.weezzy.designsystem.WeezzyHeader
+import ru.itmo.nemat.weezzy.designsystem.WeezzyIcons
+import ru.itmo.nemat.weezzy.designsystem.WeezzyListLoading
+import ru.itmo.nemat.weezzy.designsystem.WeezzyListRow
+import ru.itmo.nemat.weezzy.designsystem.WeezzyListScreen
+import ru.itmo.nemat.weezzy.designsystem.WeezzyLoadingMore
+import ru.itmo.nemat.weezzy.designsystem.WeezzyRetry
 import ru.itmo.nemat.weezzy.profile.ProfileErrors
 import ru.itmo.nemat.weezzy.profile.orderedPhotos
 import ru.itmo.nemat.weezzy.profile.studyLine
@@ -116,90 +105,47 @@ fun MatchesScreen(
 
     LaunchedEffect(Unit) { viewModel.refresh() }
 
-    Box(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(modifier = Modifier.widthIn(max = 480.dp).fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = WeezzyTheme.spacing.sm, end = WeezzyTheme.spacing.lg),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                WeezzyTextButton("Назад", onClick = onBack)
-                Text("Матчи", style = WeezzyTheme.typography.titleLarge)
-            }
-            when {
-                state.loading -> WeezzyLoading()
-                state.empty -> Column(
-                    modifier = Modifier.padding(WeezzyTheme.spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
-                ) {
-                    Text("Пока нет матчей", style = WeezzyTheme.typography.titleMedium)
-                    Text(
-                        "Когда симпатия окажется взаимной, человек появится здесь " +
-                            "вместе с его Telegram",
-                        style = WeezzyTheme.typography.bodyLarge,
-                        color = WeezzyTheme.colors.onSurfaceVariant,
-                    )
-                }
-                else -> MatchList(state, onOpenProfile, viewModel)
-            }
+    WeezzyListScreen(navigation = { WeezzyBackButton(onClick = onBack) }) {
+        item {
+            WeezzyHeader(
+                title = "Матчи",
+                subtitle = if (state.empty) {
+                    "Когда симпатия окажется взаимной, человек появится здесь " +
+                        "вместе с его Telegram"
+                } else {
+                    null
+                },
+            )
+        }
+        when {
+            state.loading -> item { WeezzyListLoading() }
+            state.empty -> Unit
+            else -> matchItems(state, onOpenProfile, viewModel)
         }
     }
 }
 
-@Composable
-private fun MatchList(
+private fun LazyListScope.matchItems(
     state: MatchesUiState,
     onOpenProfile: (String) -> Unit,
     viewModel: MatchesViewModel,
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xs),
-    ) {
-        if (state.error != null && state.matches.isEmpty()) {
-            item {
-                Column(
-                    modifier = Modifier.padding(WeezzyTheme.spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
-                ) {
-                    WeezzyMessage(state.error)
-                    WeezzySecondaryButton(text = "Повторить", onClick = viewModel::refresh)
-                }
-            }
+    if (state.error != null && state.matches.isEmpty()) {
+        item { WeezzyRetry(state.error, onRetry = viewModel::refresh) }
+    }
+    items(state.matches, key = { it.matchedProfile.id }) { match ->
+        MatchRow(match, onClick = { onOpenProfile(match.matchedProfile.id) })
+    }
+    when {
+        state.error != null && state.matches.isNotEmpty() -> item {
+            WeezzyRetry(
+                state.error,
+                onRetry = if (state.nextCursor != null) viewModel::loadMore else viewModel::refresh,
+            )
         }
-        items(state.matches, key = { it.matchedProfile.id }) { match ->
-            MatchRow(match, onClick = { onOpenProfile(match.matchedProfile.id) })
-        }
-        when {
-            state.error != null && state.matches.isNotEmpty() -> item {
-                Column(
-                    modifier = Modifier.padding(WeezzyTheme.spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
-                ) {
-                    WeezzyMessage(state.error)
-                    WeezzySecondaryButton(
-                        text = "Повторить",
-                        onClick = if (state.nextCursor != null) viewModel::loadMore else viewModel::refresh,
-                    )
-                }
-            }
-            state.nextCursor != null -> item(key = state.nextCursor) {
-                LaunchedEffect(state.nextCursor) { viewModel.loadMore() }
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(WeezzyTheme.spacing.md),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        "Загружаем…",
-                        style = WeezzyTheme.typography.labelMedium,
-                        color = WeezzyTheme.colors.onSurfaceVariant,
-                    )
-                }
-            }
+        state.nextCursor != null -> item(key = state.nextCursor) {
+            LaunchedEffect(state.nextCursor) { viewModel.loadMore() }
+            WeezzyLoadingMore()
         }
     }
 }
@@ -207,36 +153,23 @@ private fun MatchList(
 @Composable
 private fun MatchRow(match: ProfileMatchResponse, onClick: () -> Unit) {
     val profile = match.matchedProfile
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = WeezzyTheme.spacing.lg, vertical = WeezzyTheme.spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
-    ) {
-        WeezzyAvatar(url = profile.orderedPhotos().firstOrNull()?.downloadUrl, size = 56.dp)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                profile.displayName,
-                style = WeezzyTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    WeezzyListRow(
+        title = profile.displayName,
+        subtitle = if (profile.deleted) {
+            "Профиль удалён"
+        } else {
+            profile.studyLine().ifBlank { null }
+        },
+        caption = profile.telegram?.takeUnless { profile.deleted }?.let { "@$it" },
+        titleMaxLines = 1,
+        subtitleMaxLines = 1,
+        onClick = onClick,
+        leading = {
+            WeezzyAvatar(
+                url = profile.orderedPhotos().firstOrNull()?.downloadUrl,
+                size = 49.dp,
+                placeholder = WeezzyIcons.Profile,
             )
-            val subtitle = when {
-                profile.deleted -> "Профиль удалён"
-                profile.telegram != null -> "@${profile.telegram}"
-                else -> profile.studyLine()
-            }
-            if (subtitle.isNotBlank()) {
-                Text(
-                    subtitle,
-                    style = WeezzyTheme.typography.bodyMedium,
-                    color = WeezzyTheme.colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
+        },
+    )
 }

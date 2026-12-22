@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -500,29 +501,20 @@ fun PeopleFeedScreen(
 
     val match = state.match
     if (match != null) {
-        MatchScreen(
-            profile = match,
-            onOpenProfile = {
-                viewModel.onMatchHandled()
-                onOpenProfile(match.id)
-            },
-            onContinue = viewModel::onMatchHandled,
-        )
+        FeedFrame {
+            MatchScreen(
+                profile = match,
+                onOpenProfile = {
+                    viewModel.onMatchHandled()
+                    onOpenProfile(match.id)
+                },
+                onContinue = viewModel::onMatchHandled,
+            )
+        }
         return
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .clip(
-                WeezzyTheme.shapes.large.copy(
-                    topStart = CornerSize(0.dp),
-                    topEnd = CornerSize(0.dp),
-                ),
-            )
-            .background(WeezzyTheme.colors.surfaceContainerLowest),
-        contentAlignment = Alignment.TopCenter,
-    ) {
+    FeedFrame {
         if (state.sessionId == null) {
             FeedTail(state, viewModel)
         } else {
@@ -542,6 +534,23 @@ fun PeopleFeedScreen(
             state.notice?.let { NoticeMessage(it) }
         }
     }
+}
+
+@Composable
+private fun FeedFrame(content: @Composable BoxScope.() -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(
+                WeezzyTheme.shapes.large.copy(
+                    topStart = CornerSize(0.dp),
+                    topEnd = CornerSize(0.dp),
+                ),
+            )
+            .background(WeezzyTheme.colors.surfaceContainerLowest),
+        contentAlignment = Alignment.TopCenter,
+        content = content,
+    )
 }
 
 @Composable

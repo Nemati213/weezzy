@@ -1,29 +1,13 @@
 package ru.itmo.nemat.weezzy.notification.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,11 +20,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import ru.itmo.nemat.weezzy.designsystem.WeezzyAvatar
-import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
-import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
-import ru.itmo.nemat.weezzy.designsystem.WeezzySecondaryButton
+import ru.itmo.nemat.weezzy.designsystem.WeezzyBackButton
+import ru.itmo.nemat.weezzy.designsystem.WeezzyHeader
+import ru.itmo.nemat.weezzy.designsystem.WeezzyIcons
+import ru.itmo.nemat.weezzy.designsystem.WeezzyListRow
+import ru.itmo.nemat.weezzy.designsystem.WeezzyListLoading
+import ru.itmo.nemat.weezzy.designsystem.WeezzyListScreen
+import ru.itmo.nemat.weezzy.designsystem.WeezzyLoadingMore
+import ru.itmo.nemat.weezzy.designsystem.WeezzyRetry
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
-import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
 import ru.itmo.nemat.weezzy.notification.NotificationProfileTarget
 import ru.itmo.nemat.weezzy.notification.NotificationRepository
 import ru.itmo.nemat.weezzy.notification.NotificationResponse
@@ -191,101 +179,57 @@ fun NotificationsScreen(
         }
     }
 
-    Box(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(modifier = Modifier.widthIn(max = 480.dp).fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = WeezzyTheme.spacing.sm, end = WeezzyTheme.spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                WeezzyTextButton("Назад", onClick = onBack)
-                Text(
-                    "Уведомления",
-                    style = WeezzyTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f),
+    WeezzyListScreen(
+        navigation = { WeezzyBackButton(onClick = onBack) },
+        action = {
+            if (state.hasUnread) {
+                WeezzyTextButton(
+                    text = if (state.markingAll) "Отмечаем…" else "Прочитать все",
+                    onClick = viewModel::markAllAsRead,
+                    enabled = !state.markingAll,
                 )
-                if (state.hasUnread) {
-                    WeezzyTextButton(
-                        text = if (state.markingAll) "Отмечаем…" else "Прочитать все",
-                        onClick = viewModel::markAllAsRead,
-                        enabled = !state.markingAll,
-                    )
-                }
             }
-            state.actionError?.let {
-                Box(modifier = Modifier.padding(horizontal = WeezzyTheme.spacing.lg)) {
-                    WeezzyMessage(it)
-                }
-            }
-            when {
-                state.loading -> WeezzyLoading()
-                state.empty -> Column(
-                    modifier = Modifier.padding(WeezzyTheme.spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
-                ) {
-                    Text("Уведомлений пока нет", style = WeezzyTheme.typography.titleMedium)
-                    Text(
-                        "Здесь появятся лайки, матчи, приглашения в команды и новости об обедах",
-                        style = WeezzyTheme.typography.bodyLarge,
-                        color = WeezzyTheme.colors.onSurfaceVariant,
-                    )
-                }
-                else -> NotificationList(state, viewModel)
-            }
+        },
+        error = state.actionError,
+    ) {
+        item {
+            WeezzyHeader(
+                title = "Уведомления",
+                subtitle = if (state.empty) {
+                    "Здесь появятся лайки, матчи, приглашения в команды и новости об обедах"
+                } else {
+                    null
+                },
+            )
+        }
+        when {
+            state.loading -> item { WeezzyListLoading() }
+            state.empty -> Unit
+            else -> notificationItems(state, viewModel)
         }
     }
 }
 
-@Composable
-private fun NotificationList(state: NotificationsUiState, viewModel: NotificationsViewModel) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xs),
-    ) {
-        if (state.error != null && state.notifications.isEmpty()) {
-            item {
-                Column(
-                    modifier = Modifier.padding(WeezzyTheme.spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
-                ) {
-                    WeezzyMessage(state.error)
-                    WeezzySecondaryButton(text = "Повторить", onClick = viewModel::refresh)
-                }
-            }
+private fun LazyListScope.notificationItems(
+    state: NotificationsUiState,
+    viewModel: NotificationsViewModel,
+) {
+    if (state.error != null && state.notifications.isEmpty()) {
+        item { WeezzyRetry(state.error, onRetry = viewModel::refresh) }
+    }
+    items(state.notifications, key = { it.id }) { notification ->
+        NotificationRow(notification, onClick = { viewModel.onNotificationClick(notification) })
+    }
+    when {
+        state.error != null && state.notifications.isNotEmpty() -> item {
+            WeezzyRetry(
+                state.error,
+                onRetry = if (state.nextCursor != null) viewModel::loadMore else viewModel::refresh,
+            )
         }
-        items(state.notifications, key = { it.id }) { notification ->
-            NotificationRow(notification, onClick = { viewModel.onNotificationClick(notification) })
-        }
-        when {
-            state.error != null && state.notifications.isNotEmpty() -> item {
-                Column(
-                    modifier = Modifier.padding(WeezzyTheme.spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
-                ) {
-                    WeezzyMessage(state.error)
-                    WeezzySecondaryButton(
-                        text = "Повторить",
-                        onClick = if (state.nextCursor != null) viewModel::loadMore else viewModel::refresh,
-                    )
-                }
-            }
-            state.nextCursor != null -> item(key = state.nextCursor) {
-                LaunchedEffect(state.nextCursor) { viewModel.loadMore() }
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(WeezzyTheme.spacing.md),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        "Загружаем…",
-                        style = WeezzyTheme.typography.labelMedium,
-                        color = WeezzyTheme.colors.onSurfaceVariant,
-                    )
-                }
-            }
+        state.nextCursor != null -> item(key = state.nextCursor) {
+            LaunchedEffect(state.nextCursor) { viewModel.loadMore() }
+            WeezzyLoadingMore()
         }
     }
 }
@@ -294,48 +238,29 @@ private fun NotificationList(state: NotificationsUiState, viewModel: Notificatio
 private fun NotificationRow(notification: NotificationResponse, onClick: () -> Unit) {
     val text = notification.text()
     val unread = notification.unread
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = WeezzyTheme.spacing.lg, vertical = WeezzyTheme.spacing.sm)
-            .semantics(mergeDescendants = true) {
-                if (unread) contentDescription = "Непрочитанное: ${text.title}"
-            },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
-    ) {
-        WeezzyAvatar(url = notification.profile?.photo?.downloadUrl, size = 48.dp)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text.title,
-                style = if (unread) WeezzyTheme.typography.titleMedium else WeezzyTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    WeezzyListRow(
+        title = text.title,
+        subtitle = text.body,
+        caption = notification.createdAtText(),
+        titleMaxLines = 1,
+        subtitleMaxLines = 2,
+        marked = unread,
+        showArrow = notification.profileTarget() != null,
+        onClick = onClick,
+        leading = {
+            WeezzyAvatar(
+                url = notification.profile?.photo?.downloadUrl,
+                size = 49.dp,
+                placeholder = when {
+                    notification.profile != null -> WeezzyIcons.Profile
+                    notification.team != null -> WeezzyIcons.Teams
+                    notification.location != null -> WeezzyIcons.Lunch
+                    else -> WeezzyIcons.Profile
+                },
             )
-            text.body?.let {
-                Text(
-                    it,
-                    style = WeezzyTheme.typography.bodyMedium,
-                    color = WeezzyTheme.colors.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            notification.createdAtText()?.let {
-                Text(
-                    it,
-                    style = WeezzyTheme.typography.labelMedium,
-                    color = WeezzyTheme.colors.onSurfaceVariant,
-                )
-            }
-        }
-        if (unread) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .background(WeezzyTheme.colors.primary, CircleShape),
-            )
-        }
-    }
+        },
+        modifier = Modifier.semantics {
+            if (unread) stateDescription = "Не прочитано"
+        },
+    )
 }

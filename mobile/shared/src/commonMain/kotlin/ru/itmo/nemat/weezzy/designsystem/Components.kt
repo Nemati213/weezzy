@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -60,6 +63,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -99,23 +103,12 @@ fun WeezzyFormScreen(
     bottom: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val edge = WeezzyTheme.spacing.sm + WeezzyTheme.spacing.xs
     Box(
         modifier = modifier.fillMaxSize().safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(modifier = Modifier.widthIn(max = 480.dp).fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = edge),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                navigation()
-                Box(modifier = Modifier.weight(1f))
-                action()
-            }
+            WeezzyTopBar(navigation, action)
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -142,6 +135,90 @@ fun WeezzyFormScreen(
                 content = bottom,
             )
         }
+    }
+}
+
+@Composable
+fun WeezzyListScreen(
+    modifier: Modifier = Modifier,
+    navigation: @Composable () -> Unit = {},
+    action: @Composable () -> Unit = {},
+    error: String? = null,
+    content: LazyListScope.() -> Unit,
+) {
+    Box(
+        modifier = modifier.fillMaxSize().safeDrawingPadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(modifier = Modifier.widthIn(max = 480.dp).fillMaxSize()) {
+            WeezzyTopBar(navigation, action)
+            if (error != null) {
+                WeezzyMessage(
+                    text = error,
+                    modifier = Modifier.padding(horizontal = WeezzyTheme.spacing.lg),
+                )
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    start = WeezzyTheme.spacing.lg,
+                    end = WeezzyTheme.spacing.lg,
+                    top = WeezzyTheme.spacing.md,
+                    bottom = WeezzyTheme.spacing.lg,
+                ),
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
+fun WeezzyListLoading() {
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(WeezzyTheme.spacing.xl),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
+fun WeezzyLoadingMore() {
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(WeezzyTheme.spacing.md),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "Загружаем…",
+            style = WeezzyTheme.typography.labelMedium,
+            color = WeezzyTheme.colors.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+fun WeezzyRetry(message: String, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.padding(vertical = WeezzyTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
+    ) {
+        WeezzyMessage(message)
+        WeezzySecondaryButton(text = "Повторить", onClick = onRetry)
+    }
+}
+
+@Composable
+private fun WeezzyTopBar(navigation: @Composable () -> Unit, action: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .padding(horizontal = WeezzyTheme.spacing.sm + WeezzyTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        navigation()
+        Box(modifier = Modifier.weight(1f))
+        action()
     }
 }
 
@@ -228,12 +305,13 @@ fun WeezzyTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    color: Color = WeezzyTheme.colors.tertiary,
 ) {
     TextButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier,
-        colors = ButtonDefaults.textButtonColors(contentColor = WeezzyTheme.colors.tertiary),
+        colors = ButtonDefaults.textButtonColors(contentColor = color),
     ) {
         Text(text, textAlign = TextAlign.Center)
     }
@@ -389,7 +467,14 @@ fun WeezzyChip(
         selected = selected,
         onClick = onClick,
         enabled = enabled,
-        label = { Text(text, style = WeezzyTheme.typography.bodyMedium) },
+        label = {
+            Text(
+                text = text,
+                style = WeezzyTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(min = WeezzyTheme.spacing.md),
+            )
+        },
         shape = CircleShape,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = WeezzyTheme.colors.surfaceContainerHigh,
@@ -449,6 +534,11 @@ fun WeezzyListRow(
     enabled: Boolean = true,
     destructive: Boolean = false,
     showArrow: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+    caption: String? = null,
+    titleMaxLines: Int = Int.MAX_VALUE,
+    subtitleMaxLines: Int = Int.MAX_VALUE,
+    marked: Boolean = false,
 ) {
     val alpha = if (enabled) 1f else 0.38f
     Row(
@@ -459,6 +549,7 @@ fun WeezzyListRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
     ) {
+        leading?.invoke()
         Column(
             modifier = Modifier.weight(1f).padding(vertical = WeezzyTheme.spacing.sm),
             verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.xs),
@@ -471,14 +562,32 @@ fun WeezzyListRow(
                 } else {
                     WeezzyTheme.colors.onBackground
                 }.copy(alpha = alpha),
+                maxLines = titleMaxLines,
+                overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = WeezzyTheme.typography.bodyMedium,
                     color = WeezzyTheme.colors.onSurfaceVariant.copy(alpha = alpha),
+                    maxLines = subtitleMaxLines,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (caption != null) {
+                Text(
+                    text = caption,
+                    style = WeezzyTheme.typography.bodySmall,
+                    color = WeezzyTheme.colors.onSurfaceVariant.copy(alpha = alpha),
+                )
+            }
+        }
+        if (marked) {
+            Box(
+                modifier = Modifier
+                    .size(WeezzyTheme.spacing.sm)
+                    .background(WeezzyTheme.colors.tertiary, CircleShape),
+            )
         }
         if (showArrow) {
             Icon(
@@ -487,6 +596,8 @@ fun WeezzyListRow(
                 tint = WeezzyTheme.colors.onBackground.copy(alpha = 0.6f * alpha),
                 modifier = Modifier.size(18.dp),
             )
+        } else if (marked) {
+            Box(modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -550,8 +661,9 @@ fun WeezzyPhotoScrim(modifier: Modifier = Modifier) {
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    0f to photo.scrimLight,
-                    0.16f to Color.Transparent,
+                    0f to photo.scrimMedium,
+                    0.14f to photo.scrimMedium,
+                    0.28f to Color.Transparent,
                     0.5f to Color.Transparent,
                     0.63f to photo.scrimLight,
                     1f to photo.scrimStrong,
@@ -561,13 +673,27 @@ fun WeezzyPhotoScrim(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun WeezzyAvatar(url: String?, size: Dp, modifier: Modifier = Modifier) {
+fun WeezzyAvatar(
+    url: String?,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    placeholder: ImageVector? = null,
+) {
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
             .background(WeezzyTheme.colors.surfaceContainerHigh),
+        contentAlignment = Alignment.Center,
     ) {
+        if (url == null && placeholder != null) {
+            Icon(
+                placeholder,
+                contentDescription = null,
+                tint = WeezzyTheme.colors.onSurfaceVariant,
+                modifier = Modifier.size(size / 2),
+            )
+        }
         if (url != null) {
             AsyncImage(
                 model = url,

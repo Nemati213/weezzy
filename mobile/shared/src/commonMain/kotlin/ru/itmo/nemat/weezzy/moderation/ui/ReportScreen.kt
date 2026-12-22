@@ -15,15 +15,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import ru.itmo.nemat.weezzy.designsystem.WeezzyBackButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyChip
 import ru.itmo.nemat.weezzy.designsystem.WeezzyChipGroup
+import ru.itmo.nemat.weezzy.designsystem.WeezzyFormScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyHeader
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessageKind
 import ru.itmo.nemat.weezzy.designsystem.WeezzyPrimaryButton
-import ru.itmo.nemat.weezzy.designsystem.WeezzyScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzySectionTitle
-import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
 import ru.itmo.nemat.weezzy.designsystem.WeezzyTextField
 import ru.itmo.nemat.weezzy.moderation.ProfileReportReason
 import ru.itmo.nemat.weezzy.moderation.ReportErrors
@@ -94,18 +94,30 @@ fun ReportScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    WeezzyScreen {
-        if (state.sent) {
+    if (state.sent) {
+        WeezzyFormScreen(
+            bottom = { WeezzyPrimaryButton(text = "Готово", onClick = onDone) },
+        ) {
             WeezzyHeader(title = "Жалоба отправлена")
             WeezzyMessage(
                 "Спасибо! Модераторы проверят профиль. Если не хотите больше видеть " +
                     "этого человека, заблокируйте его в профиле",
                 kind = WeezzyMessageKind.SUCCESS,
             )
-            WeezzyPrimaryButton(text = "Готово", onClick = onDone)
-            return@WeezzyScreen
         }
-        WeezzyTextButton("Назад", onClick = onDone)
+        return
+    }
+
+    WeezzyFormScreen(
+        navigation = { WeezzyBackButton(onClick = onDone) },
+        bottom = {
+            WeezzyPrimaryButton(
+                text = "Отправить",
+                onClick = viewModel::send,
+                loading = state.sending,
+            )
+        },
+    ) {
         WeezzyHeader(
             title = "Пожаловаться",
             subtitle = "На профиль $displayName. Жалобу увидят только модераторы",
@@ -134,6 +146,5 @@ fun ReportScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         state.error?.let { WeezzyMessage(it) }
-        WeezzyPrimaryButton(text = "Отправить", onClick = viewModel::send, loading = state.sending)
     }
 }

@@ -46,6 +46,7 @@ data class WeezzyPhotoColors(
     val contentMuted: Color = Color(0xE0FFFFFF),
     val inactive: Color = Color(0x66FFFFFF),
     val scrimLight: Color = Color(0x33000000),
+    val scrimMedium: Color = Color(0x6E000000),
     val scrimStrong: Color = Color(0xCC000000),
     val textShadow: Shadow = Shadow(Color(0x44000000), Offset(0f, 2f), 10f),
 )
