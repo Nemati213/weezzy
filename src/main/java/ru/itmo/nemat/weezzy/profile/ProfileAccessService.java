@@ -5,11 +5,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.itmo.nemat.weezzy.connection.block.ProfileBlockService;
 import ru.itmo.nemat.weezzy.connection.match.ProfileMatchService;
+import ru.itmo.nemat.weezzy.connection.vote.ProfileVoteAction;
+import ru.itmo.nemat.weezzy.connection.vote.ProfileVoteService;
 import ru.itmo.nemat.weezzy.profile.dto.ProfileResponse;
 import ru.itmo.nemat.weezzy.profile.photo.ProfilePhotoService;
 import ru.itmo.nemat.weezzy.profile.photo.dto.ProfilePhotoResponse;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -19,21 +23,30 @@ public class ProfileAccessService {
 	private final ProfileMatchService matchService;
 	private final ProfileBlockService blockService;
 	private final ProfilePhotoService photoService;
+	private final ProfileVoteService voteService;
 
 	@Transactional(readOnly = true)
 	public ProfileResponse findByIdForUser(UUID viewerUserId, UUID targetProfileId) {
 		Profile targetProfile = profileService.findVisibleById(targetProfileId);
-		boolean includeContact = profileService.findOptionalByUserId(viewerUserId)
+		Optional<Profile> viewer = profileService.findOptionalByUserId(viewerUserId);
+		boolean includeContact = viewer
 				.map(viewerProfile -> canViewContact(
 						viewerProfile,
 						targetProfile
 				))
 				.orElse(false);
+		ProfileVoteAction myVote = viewer
+				.map(viewerProfile -> voteService.findActionsByTargetProfileIds(
+						viewerProfile.getId(),
+						Set.of(targetProfileId)
+				).get(targetProfileId))
+				.orElse(null);
 		List<ProfilePhotoResponse> photos =
 				photoService.findReadyPhotos(targetProfileId);
-		return includeContact
+		ProfileResponse response = includeContact
 				? ProfileResponse.withContact(targetProfile, photos)
 				: ProfileResponse.from(targetProfile, photos);
+		return response.withMyVote(myVote);
 	}
 
 	@Transactional(readOnly = true)

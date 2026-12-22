@@ -22,6 +22,7 @@ import java.util.UUID;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -156,6 +157,48 @@ class ProfileControllerTests {
 		mockMvc.perform(first.owner().authorize(get(second.location())))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.telegram").value("@authenticated_test"));
+	}
+
+	@Test
+	void profileShowsOnlyViewersOwnVote() throws Exception {
+		TestProfile viewer = AuthenticatedTestUser.register(mockMvc, objectMapper)
+				.createProfile("Voting Viewer");
+		TestProfile target = AuthenticatedTestUser.register(mockMvc, objectMapper)
+				.createProfile("Voted Target");
+		jdbcTemplate.update(
+				"UPDATE profiles SET status = 'ACTIVE' WHERE id = ?",
+				UUID.fromString(target.id())
+		);
+		String username = jdbcTemplate.queryForObject(
+				"SELECT username FROM profiles WHERE id = ?",
+				String.class,
+				UUID.fromString(target.id())
+		);
+
+		mockMvc.perform(viewer.owner().authorize(get(target.location())))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.myVote").doesNotExist());
+
+		for (String action : new String[]{"PASS", "LIKE"}) {
+			performVote(viewer, target, action);
+			mockMvc.perform(viewer.owner().authorize(get(target.location())))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.myVote").value(action))
+					.andExpect(jsonPath("$.telegram").doesNotExist());
+			mockMvc.perform(viewer.owner().authorize(
+							get("/api/profiles/by-username/{username}", username)))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.myVote").value(action));
+		}
+		mockMvc.perform(target.owner().authorize(get(viewer.location())))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.myVote").doesNotExist());
+
+		mockMvc.perform(viewer.owner().authorize(delete("/api/votes/" + target.id())))
+				.andExpect(status().isNoContent());
+		mockMvc.perform(viewer.owner().authorize(get(target.location())))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.myVote").doesNotExist());
 	}
 
 	@Test
