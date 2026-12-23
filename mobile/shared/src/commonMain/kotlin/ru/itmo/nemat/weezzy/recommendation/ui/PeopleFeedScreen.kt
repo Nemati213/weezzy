@@ -890,7 +890,7 @@ private fun CommonSignals(title: String, names: List<String>) {
     if (names.isEmpty()) return
     WeezzySectionTitle(title)
     WeezzyChipGroup {
-        names.forEach { WeezzyTag(it) }
+        names.forEach { WeezzyTag(it, highlighted = true) }
     }
 }
 

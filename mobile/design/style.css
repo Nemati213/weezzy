@@ -77,7 +77,7 @@ img { pointer-events: none; width: 24px; filter: brightness(0) invert(1) }
 .assist:not(:focus-visible) { position: absolute; width: 1px; min-width: 0; min-height: 0; height: 1px; clip-path: inset(50%) }
 .assist:focus-visible { position: absolute; top: 20%; left: 10px; background: black; padding: 10px }
 .end, .wait { display: grid; place-content: center; text-align: center }
-.end button, .toolbar button, .reset { color: #9ebdff }
+.end button, .toolbar button, .reset { color: #5b8dff }
 nav { display: flex; background: #0c0c0f; padding: 3px 4px max(5px, env(safe-area-inset-bottom)) }
 nav button {
   flex: 1; flex-direction: column; gap: 4px; min-height: 62px; opacity: .57;

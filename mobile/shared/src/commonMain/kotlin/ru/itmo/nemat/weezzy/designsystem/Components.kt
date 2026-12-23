@@ -227,7 +227,7 @@ fun WeezzyProgressBar(progress: Float, modifier: Modifier = Modifier) {
     LinearProgressIndicator(
         progress = { progress.coerceIn(0f, 1f) },
         modifier = modifier.fillMaxWidth(),
-        color = WeezzyTheme.colors.primary,
+        color = WeezzyTheme.colors.tertiary,
         trackColor = WeezzyTheme.colors.surfaceContainerHigh,
         strokeCap = StrokeCap.Round,
         gapSize = 0.dp,
@@ -493,10 +493,11 @@ fun WeezzyChip(
 }
 
 @Composable
-fun WeezzyTag(text: String) {
+fun WeezzyTag(text: String, highlighted: Boolean = false) {
+    val colors = WeezzyTheme.colors
     Surface(
-        color = WeezzyTheme.colors.secondaryContainer,
-        contentColor = WeezzyTheme.colors.onSecondaryContainer,
+        color = if (highlighted) colors.tertiary else colors.secondaryContainer,
+        contentColor = if (highlighted) colors.onTertiary else colors.onSecondaryContainer,
         shape = CircleShape,
     ) {
         Text(
