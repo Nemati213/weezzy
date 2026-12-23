@@ -12,14 +12,19 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import ru.itmo.nemat.weezzy.auth.AuthRepository
+import ru.itmo.nemat.weezzy.auth.SessionManager
+import ru.itmo.nemat.weezzy.auth.SessionState
 import ru.itmo.nemat.weezzy.connection.ui.MatchesScreen
 import ru.itmo.nemat.weezzy.designsystem.WeezzyLoading
 import ru.itmo.nemat.weezzy.designsystem.WeezzyMessage
@@ -76,18 +81,29 @@ sealed interface MainGateState {
 class MainGateViewModel(
     private val repository: ProfileRepository,
     private val authRepository: AuthRepository,
+    sessionManager: SessionManager,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<MainGateState>(MainGateState.Loading)
     val state: StateFlow<MainGateState> = _state.asStateFlow()
 
+    private var loading: Job? = null
+
     init {
-        load()
+        viewModelScope.launch {
+            sessionManager.state
+                .map { it is SessionState.LoggedIn }
+                .distinctUntilChanged()
+                .collect { loggedIn ->
+                    if (loggedIn) load() else _state.value = MainGateState.Loading
+                }
+        }
     }
 
     fun load() {
+        loading?.cancel()
         _state.value = MainGateState.Loading
-        viewModelScope.launch {
+        loading = viewModelScope.launch {
             _state.value = repository.onboarding().fold(
                 onSuccess = { status ->
                     val visible = status.profileStatus == ProfileStatus.ACTIVE ||
@@ -107,7 +123,7 @@ class MainGateViewModel(
 @Composable
 fun MainRoot(
     userId: String,
-    viewModel: MainGateViewModel = koinViewModel(key = "main-gate-$userId"),
+    viewModel: MainGateViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     when (val current = state) {

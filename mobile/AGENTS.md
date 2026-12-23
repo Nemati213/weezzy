@@ -52,7 +52,9 @@ Android Keystore), потому что `EncryptedSharedPreferences` устаре
   (голоса, матчи, blocks), `moderation` (жалобы), `network`, `designsystem`, `di`.
   UI фичи — подпакет `ui`.
 - `main.MainRoot` после входа проверяет `/api/onboarding/me`: профиль не ACTIVE/HIDDEN →
-  мастер онбординга, иначе — граф вкладок `HomeGraph`. ViewModel уровня входа ключуются userId.
+  мастер онбординга, иначе — граф вкладок `HomeGraph`. `MainGateViewModel` переживает
+  выход, поэтому следит за `SessionState` и проверяет профиль заново при каждом входе;
+  `MainTabsViewModel` ключуется userId.
 - Вкладки (`MainTab`: Люди, Команды, Обеды, Профиль) — плоские маршруты внутри
   `HomeGraph`, стартовая — `PeopleRoute`; переключение через `popUpTo<PeopleRoute>` с
   save/restoreState. Нижняя панель (`MainTabsScaffold`) видна только на корневых экранах
