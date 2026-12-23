@@ -32,6 +32,8 @@
 ## Материалы
 
 - [Надпись](art/weezzy.svg) и [иконки](icons/) в SVG. При переносе использовать WeezzyIcons.
+- Знак из двух V: [цветной](art/mark.svg), [одноцветный](art/mark-mono.svg)
+  и [иконка приложения](art/app-icon.svg). Белый и синий `#5B8DFF` на `#232327`.
 - Inter Regular и SemiBold из локального Android Studio JBR, [лицензия](fonts/OFL.txt).
   Основной текст 16 px, имя около 32 px, области нажатия от 48 px.
   В Compose проверить масштаб шрифта, длинные имена и описания.
