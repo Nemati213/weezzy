@@ -226,6 +226,7 @@ docker compose up -d
 - `TeamApplication` — отклик на позицию объявления. Автор отправляет/отзывает,
   владелец принимает/отклоняет. API и DTO: `docs/team-applications.md`.
   positionId отклика — ID TeamRequestPosition; teamPositionId — ID TeamPosition.
+  teamName и positionName есть в ответе и для архивной или скрытой команды.
 - Оба принятия используют `TeamMemberService.ensureCanJoin/add`: проверяются
   активность, санкции, blocks владельца/кандидата, отсутствие участия и место.
   Отклик дополнительно требует OPEN объявления с будущим дедлайном.
@@ -311,8 +312,8 @@ docker compose up -d
 - Email назначения/отзыва санкций: outbox, SMTP в production, логирование local,
   retry при ошибках, пропуск удалённых адресатов. In-app inbox при бане недоступен.
   Реальный production SMTP ещё не проверен; exactly-once доставки не обещать.
-- Последний полный прогон: 1287 тестов, без ошибок и пропусков
-  (после `myVote` в профиле, V55). Нагрузочный volumeTest
+- Последний полный прогон: 1295 тестов, без ошибок и пропусков
+  (после названий команды и позиции в откликах, V55). Нагрузочный volumeTest
   (тег volume) исключён из `test` и запускается `.\gradlew.bat volumeTest`.
   Покрыты API, миграции, rollback/outbox, вместимость и конкурентные вступления.
   Тестовой JVM выделен heap 1 ГБ. Тесты запускать после логического блока,
@@ -326,7 +327,7 @@ docker compose up -d
 [docs/team-recommendations-roadmap.md](docs/team-recommendations-roadmap.md).
 Изменения поведения отражать в контракте.
 Клиент переносится по [docs/team-feed-client-roadmap.md](docs/team-feed-client-roadmap.md):
-этапы 1–5 из 8 готовы (2026-12-25).
+этапы 1–7 из 8 готовы и проверены на эмуляторе (2026-12-25), осталась проверка на телефоне.
 
 ### Продуктовые правила
 
