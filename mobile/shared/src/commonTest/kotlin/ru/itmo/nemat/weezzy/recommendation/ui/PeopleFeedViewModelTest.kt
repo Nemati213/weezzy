@@ -14,6 +14,9 @@ import ru.itmo.nemat.weezzy.connection.ConnectionErrors
 import ru.itmo.nemat.weezzy.connection.ProfileVoteAction
 import ru.itmo.nemat.weezzy.created
 import ru.itmo.nemat.weezzy.fail
+import ru.itmo.nemat.weezzy.feed.FeedImpressions
+import ru.itmo.nemat.weezzy.feed.FeedLoader
+import ru.itmo.nemat.weezzy.feed.FeedNotice
 import ru.itmo.nemat.weezzy.noContent
 import ru.itmo.nemat.weezzy.ok
 import ru.itmo.nemat.weezzy.recommendation.sessionItemJson
@@ -240,7 +243,7 @@ class PeopleFeedViewModelTest {
             viewModel.next()
             advanceUntilIdle()
             assertEquals("p$number", viewModel.currentId())
-            assertTrue(viewModel.state.value.window.pages.size <= PeopleFeedViewModel.MAX_PAGES)
+            assertTrue(viewModel.state.value.window.pages.size <= FeedLoader.MAX_PAGES)
         }
         assertEquals(listOf("c1", "c2", "c3", "c4", "c5"), feed.cursors())
         assertFalse("p1" in viewModel.ids())
@@ -249,7 +252,7 @@ class PeopleFeedViewModelTest {
             viewModel.previous()
             advanceUntilIdle()
             assertEquals("p$number", viewModel.currentId())
-            assertTrue(viewModel.state.value.window.pages.size <= PeopleFeedViewModel.MAX_PAGES)
+            assertTrue(viewModel.state.value.window.pages.size <= FeedLoader.MAX_PAGES)
         }
         assertEquals(listOf("c2", "c1", "c0"), feed.cursors().drop(5))
     }

@@ -1,4 +1,4 @@
-package ru.itmo.nemat.weezzy.recommendation.ui
+package ru.itmo.nemat.weezzy.feed
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -7,11 +7,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ru.itmo.nemat.weezzy.network.isTemporary
-import ru.itmo.nemat.weezzy.recommendation.RecommendationRepository
 
 class FeedImpressions(
-    private val recommendations: RecommendationRepository,
     private val scope: CoroutineScope,
+    private val visibleMillis: Long,
+    private val record: suspend (sessionId: String, entryIds: List<String>) -> Result<Unit>,
 ) {
     private data class Impression(val sessionId: String, val entryId: String)
 
@@ -27,7 +27,7 @@ class FeedImpressions(
         watchedEntryId = entryId
         if (sessionId == null || entryId == null || entryId in counted) return
         timer = scope.launch {
-            delay(VISIBLE_MILLIS)
+            delay(visibleMillis)
             counted += entryId
             pending += Impression(sessionId, entryId)
             if (pending.size >= SEND_THRESHOLD) send()
@@ -42,9 +42,7 @@ class FeedImpressions(
         while (pending.isNotEmpty()) {
             val sessionId = pending.first().sessionId
             val batch = pending.filter { it.sessionId == sessionId }.take(MAX_BATCH)
-            val error = recommendations
-                .recordImpressions(sessionId, batch.map { it.entryId })
-                .exceptionOrNull()
+            val error = record(sessionId, batch.map { it.entryId }).exceptionOrNull()
             when {
                 error == null -> pending.removeAll(batch)
                 error.isTemporary() -> return@withLock
@@ -54,7 +52,6 @@ class FeedImpressions(
     }
 
     companion object {
-        const val VISIBLE_MILLIS = 500L
         const val SEND_THRESHOLD = 10
         const val MAX_BATCH = 50
     }

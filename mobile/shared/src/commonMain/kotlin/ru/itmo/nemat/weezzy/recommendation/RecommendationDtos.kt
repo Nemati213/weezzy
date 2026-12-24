@@ -2,6 +2,7 @@ package ru.itmo.nemat.weezzy.recommendation
 
 import kotlinx.serialization.Serializable
 import ru.itmo.nemat.weezzy.connection.ProfileVoteAction
+import ru.itmo.nemat.weezzy.feed.FeedItem
 import ru.itmo.nemat.weezzy.profile.ProfileResponse
 
 @Serializable
@@ -15,7 +16,7 @@ data class RecordRecommendationImpressionsRequest(val entryIds: List<String>)
 
 @Serializable
 data class RecommendationSessionItemResponse(
-    val entryId: String,
+    override val entryId: String,
     val profile: ProfileResponse,
     val score: Int = 0,
     val matchedSkills: List<String> = emptyList(),
@@ -23,7 +24,7 @@ data class RecommendationSessionItemResponse(
     val matchedGoals: List<String> = emptyList(),
     val myVote: ProfileVoteAction? = null,
     val matched: Boolean = false,
-)
+) : FeedItem
 
 @Serializable
 data class RecommendationSessionPageResponse(

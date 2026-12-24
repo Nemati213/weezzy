@@ -1,31 +1,32 @@
-package ru.itmo.nemat.weezzy.recommendation.ui
+package ru.itmo.nemat.weezzy.feed
 
-import ru.itmo.nemat.weezzy.recommendation.RecommendationSessionItemResponse
-import ru.itmo.nemat.weezzy.recommendation.RecommendationSessionPageResponse
+interface FeedItem {
+    val entryId: String
+}
 
 enum class FeedDirection { FORWARD, BACKWARD }
 
-data class FeedPage(
+data class FeedPage<T : FeedItem>(
     val cursor: String,
     val nextCursor: String?,
     val previousCursor: String?,
-    val items: List<RecommendationSessionItemResponse>,
+    val items: List<T>,
 )
 
-data class FeedWindow(val pages: List<FeedPage> = emptyList()) {
-    val cards: List<RecommendationSessionItemResponse> = pages.flatMap { it.items }
+data class FeedWindow<T : FeedItem>(val pages: List<FeedPage<T>> = emptyList()) {
+    val cards: List<T> = pages.flatMap { it.items }
     val nextCursor: String? get() = pages.lastOrNull()?.nextCursor
     val previousCursor: String? get() = pages.firstOrNull()?.previousCursor
 
     operator fun contains(entryId: String?): Boolean = cards.any { it.entryId == entryId }
 
-    fun card(entryId: String): RecommendationSessionItemResponse? =
+    fun card(entryId: String): T? =
         cards.firstOrNull { it.entryId == entryId }
 
     fun indexOf(entryId: String?): Int =
         cards.indexOfFirst { it.entryId == entryId }.takeIf { it >= 0 } ?: cards.size
 
-    fun extend(page: FeedPage, direction: FeedDirection): FeedWindow = when {
+    fun extend(page: FeedPage<T>, direction: FeedDirection): FeedWindow<T> = when {
         pages.isEmpty() -> FeedWindow(listOf(page))
         direction == FeedDirection.FORWARD ->
             if (page.items.isEmpty()) {
@@ -47,7 +48,7 @@ data class FeedWindow(val pages: List<FeedPage> = emptyList()) {
         direction: FeedDirection,
         maxPages: Int,
         keepAround: Int,
-    ): FeedWindow {
+    ): FeedWindow<T> {
         var window = this
         while (window.pages.size > maxPages) {
             val index = window.indexOf(entryId)
@@ -65,24 +66,21 @@ data class FeedWindow(val pages: List<FeedPage> = emptyList()) {
         return window
     }
 
-    fun replaceItems(cursor: String, items: List<RecommendationSessionItemResponse>): FeedWindow =
+    fun replaceItems(cursor: String, items: List<T>): FeedWindow<T> =
         FeedWindow(pages.map { if (it.cursor == cursor) it.copy(items = items) else it })
 
     fun updateCard(
         entryId: String,
-        change: (RecommendationSessionItemResponse) -> RecommendationSessionItemResponse,
-    ): FeedWindow = FeedWindow(
+        change: (T) -> T,
+    ): FeedWindow<T> = FeedWindow(
         pages.map { page ->
             page.copy(items = page.items.map { if (it.entryId == entryId) change(it) else it })
         },
     )
 
-    fun remove(entryId: String): FeedWindow =
+    fun remove(entryId: String): FeedWindow<T> =
         FeedWindow(pages.map { page -> page.copy(items = page.items.filter { it.entryId != entryId }) })
 
-    fun survivorFrom(entryId: String?, updated: FeedWindow): String? =
+    fun survivorFrom(entryId: String?, updated: FeedWindow<T>): String? =
         cards.drop(indexOf(entryId)).firstOrNull { it.entryId in updated }?.entryId
 }
-
-fun RecommendationSessionPageResponse.toFeedPage() =
-    FeedPage(pageCursor, nextCursor, previousCursor, items)
