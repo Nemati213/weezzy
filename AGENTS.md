@@ -107,6 +107,9 @@ Security rules:
 - текущий user берется через `@AuthenticationPrincipal JwtAuthenticatedUser`;
 - user-owned endpoints должны быть вида `/me`, например `/api/profiles/me`;
 - не принимать `userId` или `sourceProfileId` из body/path там, где это текущий user;
+- access-токены через Redis отзывают только санкция и удаление аккаунта; logout,
+  logout-all и сброс пароля отзывают refresh-сессии, а выданный access-токен действует
+  до истечения (15 минут);
 - endpoints под `/api/admin/**` требуют роль `ADMIN`; отдельные операции управления
   каталогами вне этого префикса также требуют `ADMIN`, согласно `SecurityConfig`.
 
@@ -157,6 +160,8 @@ docker compose up -d
 - Не коммить изменения без прямой просьбы.
 - Если задача затрагивает API, обнови или добавь тесты.
 - Если тесты нельзя прогнать из-за Docker/окружения, честно напиши причину.
+- Эмулятор Android запускай, только когда я прямо об этом скажу. Без этого хватает
+  тестов и сборки, а в отчёте напиши, что вживую не проверено.
 - В финальном ответе кратко перечисли, что изменилось, и какие проверки прошли.
 
 ## 6. Актуальный snapshot backend
@@ -320,6 +325,8 @@ docker compose up -d
 [docs/team-recommendations.md](docs/team-recommendations.md), история этапов —
 [docs/team-recommendations-roadmap.md](docs/team-recommendations-roadmap.md).
 Изменения поведения отражать в контракте.
+Клиент переносится по [docs/team-feed-client-roadmap.md](docs/team-feed-client-roadmap.md):
+этапы 1–5 из 8 готовы (2026-12-25).
 
 ### Продуктовые правила
 
