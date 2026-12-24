@@ -3,10 +3,13 @@ package ru.itmo.nemat.weezzy.main
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
@@ -142,6 +145,17 @@ fun MainRoot(
     }
 }
 
+private val NavController.settled: Boolean
+    get() = currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED
+
+private fun NavController.open(route: Any, builder: NavOptionsBuilder.() -> Unit = {}) {
+    if (settled) navigate(route, builder)
+}
+
+private fun NavController.back() {
+    if (settled) popBackStack()
+}
+
 @Composable
 private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: () -> Unit) {
     val navController = rememberNavController()
@@ -172,29 +186,29 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
             navigation<HomeGraph>(startDestination = PeopleRoute) {
                 composable<PeopleRoute> {
                     PeopleFeedScreen(
-                        onOpenSearch = { navController.navigate(UserSearchRoute) },
-                        onOpenMatches = { navController.navigate(MatchesRoute) },
-                        onOpenProfile = { id -> navController.navigate(UserProfileRoute(id, matched = true)) },
+                        onOpenSearch = { navController.open(UserSearchRoute) },
+                        onOpenMatches = { navController.open(MatchesRoute) },
+                        onOpenProfile = { id -> navController.open(UserProfileRoute(id, matched = true)) },
                     )
                 }
                 composable<MatchesRoute> {
                     MatchesScreen(
-                        onOpenProfile = { id -> navController.navigate(UserProfileRoute(id, matched = true)) },
-                        onBack = { navController.popBackStack() },
+                        onOpenProfile = { id -> navController.open(UserProfileRoute(id, matched = true)) },
+                        onBack = navController::back,
                     )
                 }
                 composable<UserSearchRoute> {
                     UserSearchScreen(
-                        onOpenProfile = { id -> navController.navigate(UserProfileRoute(id)) },
-                        onBack = { navController.popBackStack() },
+                        onOpenProfile = { id -> navController.open(UserProfileRoute(id)) },
+                        onBack = navController::back,
                     )
                 }
                 composable<NotificationsRoute> {
                     NotificationsScreen(
                         onOpenProfile = { id, matched ->
-                            navController.navigate(UserProfileRoute(id, matched))
+                            navController.open(UserProfileRoute(id, matched))
                         },
-                        onBack = { navController.popBackStack() },
+                        onBack = navController::back,
                     )
                 }
                 composable<UserProfileRoute> { entry ->
@@ -203,10 +217,10 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
                         profileId = route.profileId,
                         matched = route.matched,
                         onReport = { profile ->
-                            navController.navigate(ReportRoute(profile.id, profile.displayName))
+                            navController.open(ReportRoute(profile.id, profile.displayName))
                         },
                         onClosed = { navController.popBackStack() },
-                        onBack = { navController.popBackStack() },
+                        onBack = navController::back,
                     )
                 }
                 composable<ReportRoute> { entry ->
@@ -219,7 +233,7 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
                 }
                 composable<TeamsRoute> {
                     TeamFeedScreen(
-                        onOpenProfile = { id -> navController.navigate(UserProfileRoute(id)) },
+                        onOpenProfile = { id -> navController.open(UserProfileRoute(id)) },
                     )
                 }
                 composable<LunchRoute> {
@@ -231,13 +245,13 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
                 composable<MyProfileRoute> {
                     MyProfileScreen(
                         unreadNotifications = unreadNotifications,
-                        onOpenNotifications = { navController.navigate(NotificationsRoute) },
-                        onOpenMatches = { navController.navigate(MatchesRoute) },
+                        onOpenNotifications = { navController.open(NotificationsRoute) },
+                        onOpenMatches = { navController.open(MatchesRoute) },
                         onEdit = { section ->
-                            navController.navigate(EditSectionRoute(section.name))
+                            navController.open(EditSectionRoute(section.name))
                         },
                         onContinueOnboarding = {
-                            navController.navigate(OnboardingRoute) {
+                            navController.open(OnboardingRoute) {
                                 popUpTo<HomeGraph> { inclusive = true }
                             }
                         },
