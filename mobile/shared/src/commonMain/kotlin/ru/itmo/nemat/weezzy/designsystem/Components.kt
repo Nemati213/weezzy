@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -20,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -42,19 +46,25 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
@@ -330,6 +340,7 @@ fun WeezzyTextField(
     supportingText: String? = null,
     enabled: Boolean = true,
     singleLine: Boolean = true,
+    minLines: Int = 1,
     imeAction: ImeAction = ImeAction.Next,
     onImeAction: () -> Unit = {},
 ) {
@@ -359,9 +370,16 @@ fun WeezzyTextField(
                 } else {
                     Modifier
                 }
-            ),
+            )
+            .then(if (singleLine) Modifier else Modifier.keepAboveKeyboard()),
         enabled = enabled,
         singleLine = singleLine,
+        minLines = minLines,
+        maxLines = when {
+            singleLine -> 1
+            LocalDensity.current.fontScale > LargeFontScale -> LargeFontMaxLines
+            else -> MaxLines
+        }.coerceAtLeast(minLines),
         isError = error != null,
         shape = WeezzyTheme.shapes.medium,
         colors = TextFieldDefaults.colors(
@@ -409,6 +427,26 @@ fun WeezzyTextField(
         keyboardActions = KeyboardActions(onAny = { onImeAction() }),
     )
 }
+
+@Composable
+private fun Modifier.keepAboveKeyboard(): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    var height by remember { mutableStateOf(0) }
+    val keyboardHeight = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(focused, height, keyboardHeight) {
+        if (!focused) return@LaunchedEffect
+        withFrameNanos {}
+        requester.bringIntoView()
+    }
+    return bringIntoViewRequester(requester)
+        .onFocusChanged { focused = it.hasFocus }
+        .onSizeChanged { height = it.height }
+}
+
+private const val MaxLines = 6
+private const val LargeFontMaxLines = 3
+private const val LargeFontScale = 1.5f
 
 enum class WeezzyMessageKind { ERROR, INFO, SUCCESS }
 
