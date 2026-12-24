@@ -48,6 +48,10 @@ import ru.itmo.nemat.weezzy.profile.ui.UserSearchViewModel
 import ru.itmo.nemat.weezzy.recommendation.RecommendationApi
 import ru.itmo.nemat.weezzy.recommendation.RecommendationRepository
 import ru.itmo.nemat.weezzy.recommendation.ui.PeopleFeedViewModel
+import ru.itmo.nemat.weezzy.team.application.TeamApplicationApi
+import ru.itmo.nemat.weezzy.team.application.TeamApplicationRepository
+import ru.itmo.nemat.weezzy.team.recommendation.TeamRecommendationApi
+import ru.itmo.nemat.weezzy.team.recommendation.TeamRecommendationRepository
 
 private val StorageClient = named("storage")
 
@@ -65,6 +69,7 @@ fun initKoin(
         profileModule,
         notificationModule,
         peopleModule,
+        teamModule,
         moderationModule,
     )
 }
@@ -119,6 +124,13 @@ private val peopleModule = module {
     viewModel { (profileId: String, matched: Boolean) ->
         UserProfileViewModel(profileId, matched, get(), get())
     }
+}
+
+private val teamModule = module {
+    single { TeamRecommendationApi(get()) }
+    single { TeamRecommendationRepository(get()) }
+    single { TeamApplicationApi(get()) }
+    single { TeamApplicationRepository(get()) }
 }
 
 private val moderationModule = module {

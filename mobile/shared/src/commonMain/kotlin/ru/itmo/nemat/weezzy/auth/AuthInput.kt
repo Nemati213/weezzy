@@ -81,7 +81,7 @@ object AuthErrors {
     fun common(error: Throwable): String =
         (error as? AppError ?: AppError.Unexpected(error)).defaultMessage()
 
-    private fun restricted(error: AppError.Http): String {
+    fun restricted(error: AppError.Http): String {
         val details = error.serverMessage?.takeIf { it.isNotBlank() }
         return if (details == null) {
             "Доступ к аккаунту ограничен"

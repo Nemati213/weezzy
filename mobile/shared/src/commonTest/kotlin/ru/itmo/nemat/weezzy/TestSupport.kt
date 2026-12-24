@@ -46,6 +46,10 @@ import ru.itmo.nemat.weezzy.profile.ProfileApi
 import ru.itmo.nemat.weezzy.profile.ProfileRepository
 import ru.itmo.nemat.weezzy.recommendation.RecommendationApi
 import ru.itmo.nemat.weezzy.recommendation.RecommendationRepository
+import ru.itmo.nemat.weezzy.team.application.TeamApplicationApi
+import ru.itmo.nemat.weezzy.team.application.TeamApplicationRepository
+import ru.itmo.nemat.weezzy.team.recommendation.TeamRecommendationApi
+import ru.itmo.nemat.weezzy.team.recommendation.TeamRecommendationRepository
 
 class InMemoryTokenStorage(var stored: StoredSession? = null) : TokenStorage {
     override suspend fun read() = stored
@@ -160,6 +164,8 @@ class TestApp(
     val recommendationRepository = RecommendationRepository(RecommendationApi(client))
     val connectionRepository = ConnectionRepository(ConnectionApi(client))
     val reportRepository = ReportRepository(ReportApi(client))
+    val teamRecommendationRepository = TeamRecommendationRepository(TeamRecommendationApi(client))
+    val teamApplicationRepository = TeamApplicationRepository(TeamApplicationApi(client))
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
