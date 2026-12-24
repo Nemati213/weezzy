@@ -405,7 +405,7 @@ private class TeamFeedSource(
 @Composable
 fun TeamFeedScreen(
     onOpenProfile: (String) -> Unit,
-    onOpenApplications: () -> Unit,
+    onOpenMyTeams: () -> Unit,
     viewModel: TeamFeedViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -444,8 +444,8 @@ fun TeamFeedScreen(
         }
         FeedOverlay(state.notice) {
             WeezzyTextButton(
-                text = "Мои отклики",
-                onClick = onOpenApplications,
+                text = "Мои команды",
+                onClick = onOpenMyTeams,
                 color = WeezzyTheme.photo.content,
             )
         }

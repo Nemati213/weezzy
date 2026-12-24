@@ -47,6 +47,7 @@ import ru.itmo.nemat.weezzy.profile.ui.ProfileSection
 import ru.itmo.nemat.weezzy.profile.ui.UserProfileScreen
 import ru.itmo.nemat.weezzy.profile.ui.UserSearchScreen
 import ru.itmo.nemat.weezzy.recommendation.ui.PeopleFeedScreen
+import ru.itmo.nemat.weezzy.team.ui.MyTeamsScreen
 import ru.itmo.nemat.weezzy.team.ui.TeamApplicationsScreen
 import ru.itmo.nemat.weezzy.team.ui.TeamFeedScreen
 
@@ -70,6 +71,9 @@ data object UserSearchRoute
 
 @Serializable
 data object NotificationsRoute
+
+@Serializable
+data object MyTeamsRoute
 
 @Serializable
 data object TeamApplicationsRoute
@@ -238,7 +242,14 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
                 composable<TeamsRoute> {
                     TeamFeedScreen(
                         onOpenProfile = { id -> navController.open(UserProfileRoute(id)) },
+                        onOpenMyTeams = { navController.open(MyTeamsRoute) },
+                    )
+                }
+                composable<MyTeamsRoute> {
+                    MyTeamsScreen(
+                        onOpenProfile = { id -> navController.open(UserProfileRoute(id)) },
                         onOpenApplications = { navController.open(TeamApplicationsRoute) },
+                        onBack = navController::back,
                     )
                 }
                 composable<TeamApplicationsRoute> {
@@ -255,6 +266,7 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
                         unreadNotifications = unreadNotifications,
                         onOpenNotifications = { navController.open(NotificationsRoute) },
                         onOpenMatches = { navController.open(MatchesRoute) },
+                        onOpenMyTeams = { navController.open(MyTeamsRoute) },
                         onEdit = { section ->
                             navController.open(EditSectionRoute(section.name))
                         },

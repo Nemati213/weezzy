@@ -113,6 +113,31 @@ class TeamTextTest {
     }
 
     @Test
+    fun membershipNamesRoleMembersAndFreeSeats() {
+        fun membership(json: String) = WeezzyJson.decodeFromString<TeamMembershipResponse>(json)
+
+        val member = membership(teamMembershipJson("t1"))
+        assertEquals("Developer", member.roleText())
+        assertEquals("3 участника, свободно 2 места", member.summaryText())
+        val owner = membership(teamMembershipJson("t1", owner = true, members = 1, slots = 0))
+        assertEquals("Developer, владелец", owner.roleText())
+        assertEquals("1 участник, свободных мест нет", owner.summaryText())
+        val archived = membership(teamMembershipJson("t1", status = "ARCHIVED"))
+        assertEquals("В архиве", archived.summaryText())
+        assertEquals("5 участников", membersText(5))
+    }
+
+    @Test
+    fun ownerIsMarkedInOwnTeam() {
+        val team = WeezzyJson.decodeFromString<TeamResponse>(teamJson("t1"))
+
+        assertEquals(
+            listOf("Designer, владелец", "Developer"),
+            team.members.map { team.roleText(it) },
+        )
+    }
+
+    @Test
     fun noteDependsOnApplicationAndCommonSkills() {
         assertEquals("Подходит по навыкам", option(matched = listOf("k1")).note(applied = false))
         assertEquals("Ищут в команду", option(unmatched = listOf("k1")).note(applied = false))

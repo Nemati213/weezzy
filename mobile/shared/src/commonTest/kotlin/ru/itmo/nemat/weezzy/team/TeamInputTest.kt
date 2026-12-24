@@ -45,6 +45,22 @@ class TeamInputTest {
     }
 
     @Test
+    fun teamDetailsAndLeavingErrorsAreExplained() {
+        assertEquals(
+            "Состав недоступен: команда в архиве или временно скрыта",
+            TeamErrors.teamDetails(AppError.Http(404, "Team not found: t1")),
+        )
+        assertEquals(AppError.Network.defaultMessage(), TeamErrors.teamDetails(AppError.Network))
+        val cases = mapOf(
+            AppError.Http(404, "Team not found: t1") to "Команда не найдена",
+            AppError.Http(409, "Team is not active: t1") to
+                "Команда уже в архиве, выйти из неё нельзя",
+            AppError.Network to "Нет соединения. Не удалось выйти из команды. Попробуйте ещё раз",
+        )
+        cases.forEach { (error, text) -> assertEquals(text, TeamErrors.leaveTeam(error)) }
+    }
+
+    @Test
     fun decisionIsExplained() {
         val cases = mapOf(
             TeamApplicationStatus.ACCEPTED to "Команда «Орбита» уже приняла ваш отклик",
@@ -83,6 +99,8 @@ class TeamInputTest {
     private val messages: List<(Throwable) -> String> = listOf(
         TeamErrors::sendApplication,
         TeamErrors::withdrawApplication,
+        TeamErrors::teamDetails,
+        TeamErrors::leaveTeam,
         TeamErrors::common,
     )
 

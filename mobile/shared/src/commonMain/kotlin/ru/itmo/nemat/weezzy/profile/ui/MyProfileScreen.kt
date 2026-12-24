@@ -98,6 +98,7 @@ fun MyProfileScreen(
     unreadNotifications: Long,
     onOpenNotifications: () -> Unit,
     onOpenMatches: () -> Unit,
+    onOpenMyTeams: () -> Unit,
     onEdit: (ProfileSection) -> Unit,
     onContinueOnboarding: () -> Unit,
     viewModel: MyProfileViewModel = koinViewModel(),
@@ -144,6 +145,11 @@ fun MyProfileScreen(
                 title = "Матчи",
                 subtitle = "Взаимные знакомства",
                 onClick = onOpenMatches,
+            )
+            WeezzyListRow(
+                title = "Мои команды",
+                subtitle = "Участие и отклики на позиции",
+                onClick = onOpenMyTeams,
             )
         }
 

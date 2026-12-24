@@ -54,6 +54,31 @@ fun teamApplicationPageJson(items: List<String>, page: Int = 0, hasNext: Boolean
     """{"content":[${items.joinToString(",")}],"page":$page,"size":20,""" +
         """"totalElements":${items.size},"totalPages":1,"hasNext":$hasNext,"hasPrevious":${page > 0}}"""
 
+fun teamMembershipJson(
+    id: String,
+    status: String = "ACTIVE",
+    owner: Boolean = false,
+    members: Int = 3,
+    slots: Int = 2,
+) =
+    """{"teamId":"$id","name":"Team $id","purpose":"Purpose $id","status":"$status",""" +
+        """"ownerProfileId":"${if (owner) "me" else "p-$id"}","owner":$owner,""" +
+        """"positionId":"tp-$id","positionName":"Developer","memberCount":$members,""" +
+        """"remainingSlotsCount":$slots,"joinedAt":"2026-12-20T12:00:00",""" +
+        """"updatedAt":"2026-12-20T12:00:00"}"""
+
+fun teamJson(id: String) =
+    """{"id":"$id","name":"Team $id","purpose":"Purpose $id","description":"About $id",""" +
+        """"ownerProfileId":"p-$id","status":"ACTIVE","members":[""" +
+        """{"profileId":"p-$id","displayName":"Owner $id","username":"owner_$id",""" +
+        """"positionId":"tp-owner-$id","positionName":"Designer",""" +
+        """"joinedAt":"2026-12-19T12:00:00","photos":[]},""" +
+        """{"profileId":"me","displayName":"Me","username":"me","positionId":"tp-$id",""" +
+        """"positionName":"Developer","joinedAt":"2026-12-20T12:00:00","photos":[]}],""" +
+        """"positions":[{"id":"tp-$id","name":"Developer","description":null,"capacity":2,""" +
+        """"filledSlotsCount":1,"remainingSlotsCount":1,"skills":[${skillJson("k1")}]}],""" +
+        """"createdAt":"2026-12-19T12:00:00","updatedAt":"2026-12-20T12:00:00"}"""
+
 private fun skillJson(id: String) =
     """{"id":"$id","name":"Skill $id","description":null,"createdAt":"2026-01-01T00:00:00"}"""
 

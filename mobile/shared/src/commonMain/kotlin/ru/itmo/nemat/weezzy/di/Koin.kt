@@ -48,10 +48,13 @@ import ru.itmo.nemat.weezzy.profile.ui.UserSearchViewModel
 import ru.itmo.nemat.weezzy.recommendation.RecommendationApi
 import ru.itmo.nemat.weezzy.recommendation.RecommendationRepository
 import ru.itmo.nemat.weezzy.recommendation.ui.PeopleFeedViewModel
+import ru.itmo.nemat.weezzy.team.TeamApi
+import ru.itmo.nemat.weezzy.team.TeamRepository
 import ru.itmo.nemat.weezzy.team.application.TeamApplicationApi
 import ru.itmo.nemat.weezzy.team.application.TeamApplicationRepository
 import ru.itmo.nemat.weezzy.team.recommendation.TeamRecommendationApi
 import ru.itmo.nemat.weezzy.team.recommendation.TeamRecommendationRepository
+import ru.itmo.nemat.weezzy.team.ui.MyTeamsViewModel
 import ru.itmo.nemat.weezzy.team.ui.TeamApplicationsViewModel
 import ru.itmo.nemat.weezzy.team.ui.TeamFeedViewModel
 
@@ -133,8 +136,11 @@ private val teamModule = module {
     single { TeamRecommendationRepository(get()) }
     single { TeamApplicationApi(get()) }
     single { TeamApplicationRepository(get()) }
+    single { TeamApi(get()) }
+    single { TeamRepository(get()) }
     viewModelOf(::TeamFeedViewModel)
     viewModelOf(::TeamApplicationsViewModel)
+    viewModelOf(::MyTeamsViewModel)
 }
 
 private val moderationModule = module {

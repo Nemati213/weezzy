@@ -49,6 +49,17 @@ fun TeamRecommendationPositionResponse.spokenText(applied: Boolean, now: LocalDa
 fun TeamRecommendationTeamResponse.roleText(member: TeamMemberResponse): String =
     member.positionName.withOwnerMark(member.profileId == ownerProfileId)
 
+fun TeamResponse.roleText(member: TeamMemberResponse): String =
+    member.positionName.withOwnerMark(member.profileId == ownerProfileId)
+
+fun TeamMembershipResponse.roleText(): String = positionName.withOwnerMark(owner)
+
+fun TeamMembershipResponse.summaryText(): String = when {
+    status == TeamStatus.ARCHIVED -> "В архиве"
+    remainingSlotsCount == 0L -> "${membersText(memberCount)}, свободных мест нет"
+    else -> "${membersText(memberCount)}, свободно ${seatsText(remainingSlotsCount)}"
+}
+
 fun deadlineText(deadline: String, now: LocalDateTime): String {
     val until = LocalDateTime.parse(deadline)
     val time = "${until.hour.twoDigits()}:${until.minute.twoDigits()}"
@@ -75,6 +86,9 @@ fun TeamApplicationResponse.statusText(now: LocalDateTime): String {
 }
 
 fun seatsText(count: Long): String = "$count ${plural(count, "место", "места", "мест")}"
+
+fun membersText(count: Long): String =
+    "$count ${plural(count, "участник", "участника", "участников")}"
 
 fun morePositionsText(count: Int): String =
     "Ещё $count ${plural(count.toLong(), "позиция", "позиции", "позиций")}"

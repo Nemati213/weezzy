@@ -43,6 +43,21 @@ object TeamErrors {
         else -> common(error)
     }
 
+    fun teamDetails(error: Throwable): String = when {
+        error is AppError.Http && error.status == 404 ->
+            "Состав недоступен: команда в архиве или временно скрыта"
+        else -> common(error)
+    }
+
+    fun leaveTeam(error: Throwable): String = when {
+        error is AppError.Network ->
+            "Нет соединения. Не удалось выйти из команды. Попробуйте ещё раз"
+        error is AppError.Http && error.status == 404 -> "Команда не найдена"
+        error is AppError.Http && error.status == 409 ->
+            "Команда уже в архиве, выйти из неё нельзя"
+        else -> common(error)
+    }
+
     fun decision(status: TeamApplicationStatus, teamName: String): String = when (status) {
         TeamApplicationStatus.ACCEPTED -> "Команда «$teamName» уже приняла ваш отклик"
         TeamApplicationStatus.DECLINED -> "Команда «$teamName» отклонила ваш отклик"

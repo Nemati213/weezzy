@@ -46,6 +46,8 @@ import ru.itmo.nemat.weezzy.profile.ProfileApi
 import ru.itmo.nemat.weezzy.profile.ProfileRepository
 import ru.itmo.nemat.weezzy.recommendation.RecommendationApi
 import ru.itmo.nemat.weezzy.recommendation.RecommendationRepository
+import ru.itmo.nemat.weezzy.team.TeamApi
+import ru.itmo.nemat.weezzy.team.TeamRepository
 import ru.itmo.nemat.weezzy.team.application.TeamApplicationApi
 import ru.itmo.nemat.weezzy.team.application.TeamApplicationRepository
 import ru.itmo.nemat.weezzy.team.recommendation.TeamRecommendationApi
@@ -166,6 +168,7 @@ class TestApp(
     val reportRepository = ReportRepository(ReportApi(client))
     val teamRecommendationRepository = TeamRecommendationRepository(TeamRecommendationApi(client))
     val teamApplicationRepository = TeamApplicationRepository(TeamApplicationApi(client))
+    val teamRepository = TeamRepository(TeamApi(client))
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
