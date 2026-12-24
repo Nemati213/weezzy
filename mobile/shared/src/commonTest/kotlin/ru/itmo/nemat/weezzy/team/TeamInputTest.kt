@@ -47,11 +47,11 @@ class TeamInputTest {
     @Test
     fun decisionIsExplained() {
         val cases = mapOf(
-            TeamApplicationStatus.ACCEPTED to "Команда уже приняла ваш отклик",
-            TeamApplicationStatus.DECLINED to "Команда отклонила ваш отклик",
-            TeamApplicationStatus.WITHDRAWN to "Команда уже ответила на этот отклик",
+            TeamApplicationStatus.ACCEPTED to "Команда «Орбита» уже приняла ваш отклик",
+            TeamApplicationStatus.DECLINED to "Команда «Орбита» отклонила ваш отклик",
+            TeamApplicationStatus.WITHDRAWN to "Команда «Орбита» уже ответила на ваш отклик",
         )
-        cases.forEach { (status, text) -> assertEquals(text, TeamErrors.decision(status)) }
+        cases.forEach { (status, text) -> assertEquals(text, TeamErrors.decision(status, "Орбита")) }
     }
 
     @Test
@@ -80,8 +80,11 @@ class TeamInputTest {
         }
     }
 
-    private val messages: List<(Throwable) -> String> =
-        listOf(TeamErrors::sendApplication, TeamErrors::withdrawApplication, TeamErrors::common)
+    private val messages: List<(Throwable) -> String> = listOf(
+        TeamErrors::sendApplication,
+        TeamErrors::withdrawApplication,
+        TeamErrors::common,
+    )
 
     private companion object {
         const val COOLDOWN =

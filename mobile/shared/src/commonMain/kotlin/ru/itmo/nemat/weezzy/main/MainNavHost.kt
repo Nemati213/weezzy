@@ -47,6 +47,7 @@ import ru.itmo.nemat.weezzy.profile.ui.ProfileSection
 import ru.itmo.nemat.weezzy.profile.ui.UserProfileScreen
 import ru.itmo.nemat.weezzy.profile.ui.UserSearchScreen
 import ru.itmo.nemat.weezzy.recommendation.ui.PeopleFeedScreen
+import ru.itmo.nemat.weezzy.team.ui.TeamApplicationsScreen
 import ru.itmo.nemat.weezzy.team.ui.TeamFeedScreen
 
 @Serializable
@@ -69,6 +70,9 @@ data object UserSearchRoute
 
 @Serializable
 data object NotificationsRoute
+
+@Serializable
+data object TeamApplicationsRoute
 
 @Serializable
 data class UserProfileRoute(val profileId: String, val matched: Boolean = false)
@@ -234,7 +238,11 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
                 composable<TeamsRoute> {
                     TeamFeedScreen(
                         onOpenProfile = { id -> navController.open(UserProfileRoute(id)) },
+                        onOpenApplications = { navController.open(TeamApplicationsRoute) },
                     )
+                }
+                composable<TeamApplicationsRoute> {
+                    TeamApplicationsScreen(onBack = navController::back)
                 }
                 composable<LunchRoute> {
                     ComingSoonScreen(

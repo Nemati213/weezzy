@@ -359,6 +359,75 @@ class TeamFeedViewModelTest {
     }
 
     @Test
+    fun teamIsOpenedFromFeedOnly() = runViewModelTest {
+        val viewModel = started(Feed(teams(1..3)))
+
+        viewModel.openTeam("e-unknown")
+        assertNull(viewModel.state.value.team)
+
+        viewModel.openTeam("e-t1")
+        assertEquals("t1", viewModel.state.value.team?.recommendation?.team?.id)
+        viewModel.closeTeam()
+        assertNull(viewModel.state.value.team)
+    }
+
+    @Test
+    fun applicationSentFromTeamReturnsToIt() = runViewModelTest {
+        val feed = Feed(teams(1..3))
+        feed.positions["t1"] = listOf("t1", "x")
+        feed.acceptApplications("x")
+        val viewModel = started(feed)
+
+        viewModel.openTeam("e-t1")
+        apply(viewModel, "t1", "x")
+        assertNull(viewModel.state.value.form)
+        assertEquals(setOf("rp-x"), viewModel.state.value.team?.applications?.keys)
+
+        returnToScreen(viewModel)
+        assertEquals(setOf("rp-x"), viewModel.state.value.team?.applications?.keys)
+
+        viewModel.open("t1", "x")
+        viewModel.withdrawApplication()
+        advanceUntilIdle()
+        assertEquals(emptySet(), viewModel.state.value.team?.applications?.keys)
+    }
+
+    @Test
+    fun teamClosesForGoodWhenItLeavesFeed() = runViewModelTest {
+        val feed = Feed(teams(1..3))
+        feed.onSend("t1") { fail(404) }
+        val viewModel = started(feed)
+        viewModel.openTeam("e-t1")
+        viewModel.open("t1")
+        feed.unavailable += "t1"
+
+        viewModel.sendApplication()
+        advanceUntilIdle()
+        assertNull(viewModel.state.value.team)
+        assertNotNull(viewModel.form().error)
+
+        feed.unavailable -= "t1"
+        returnToScreen(viewModel)
+        assertEquals(teams(1..3), viewModel.ids())
+        assertNull(viewModel.state.value.team)
+    }
+
+    @Test
+    fun openingTeamClearsPreviousNotice() = runViewModelTest {
+        val feed = Feed(teams(1..3))
+        feed.onSend("t1") { fail(503) }
+        val viewModel = started(feed)
+        viewModel.open("t1")
+        viewModel.sendApplication()
+        viewModel.closePosition()
+        advanceUntilIdle()
+        assertNotNull(viewModel.state.value.notice)
+
+        viewModel.openTeam("e-t1")
+        assertNull(viewModel.state.value.notice)
+    }
+
+    @Test
     fun tooLongMessageIsNotSent() = runViewModelTest {
         val feed = Feed(teams(1..3))
         val viewModel = started(feed)
@@ -398,6 +467,27 @@ class TeamFeedViewModelTest {
         advanceUntilIdle()
         assertNull(viewModel.state.value.form)
         assertEquals(feed.sends("t1")[0].body, feed.sends("t1")[1].body)
+    }
+
+    @Test
+    fun typingClearsErrorButKeepsOfferToOpenProfile() = runViewModelTest {
+        val feed = Feed(teams(1..3))
+        feed.onSend("t1") { fail(503) }
+        val viewModel = started(feed)
+        viewModel.open("t1")
+        viewModel.sendApplication()
+        advanceUntilIdle()
+        assertNotNull(viewModel.form().error)
+        viewModel.onMessage("Привет")
+        assertNull(viewModel.form().error)
+
+        feed.profileStatus = "HIDDEN"
+        feed.onSend("t1") { fail(409) }
+        viewModel.sendApplication()
+        advanceUntilIdle()
+        viewModel.onMessage("Привет!")
+        assertEquals(TeamErrors.PROFILE_HIDDEN, viewModel.form().error)
+        assertTrue(viewModel.form().profileHidden)
     }
 
     @Test
@@ -667,6 +757,104 @@ class TeamFeedViewModelTest {
     }
 
     @Test
+    fun applicationWithdrawnElsewhereReturnsPosition() = runViewModelTest {
+        val feed = Feed(teams(1..3))
+        feed.positions["t1"] = listOf("t1", "x")
+        feed.acceptApplications("x")
+        val viewModel = started(feed)
+        apply(viewModel, "t1")
+        apply(viewModel, "t1", "x")
+        apply(viewModel, "t2")
+
+        feed.pending -= setOf("t1", "t2")
+        returnToScreen(viewModel)
+
+        assertEquals(teams(1..3), viewModel.ids())
+        assertEquals(setOf("rp-x"), viewModel.card("t1").applications.keys)
+        assertTrue(viewModel.card("t2").applications.isEmpty())
+
+        returnToScreen(viewModel)
+        assertEquals(setOf("rp-x"), viewModel.card("t1").applications.keys)
+        assertEquals(2, feed.searches().size)
+
+        feed.pending -= "x"
+        returnToScreen(viewModel)
+        assertEquals(listOf("rp-t1", "rp-x"), viewModel.optionIds("t1"))
+        assertTrue(viewModel.card("t1").applications.isEmpty())
+        returnToScreen(viewModel)
+        assertEquals(3, feed.searches().size)
+    }
+
+    @Test
+    fun acceptedApplicationReleasesCard() = runViewModelTest {
+        val feed = Feed(teams(1..3))
+        val viewModel = started(feed)
+        apply(viewModel, "t1")
+
+        feed.pending -= "t1"
+        feed.unavailable += "t1"
+        returnToScreen(viewModel)
+
+        assertEquals(teams(2..3), viewModel.ids())
+        assertEquals("t2", viewModel.currentId())
+    }
+
+    @Test
+    fun failedCheckKeepsApplications() = runViewModelTest {
+        val feed = Feed(teams(1..3))
+        val viewModel = started(feed)
+        apply(viewModel, "t1")
+        feed.pending -= "t1"
+        feed.app.backend.on(HttpMethod.Get, ownPath) { fail(503) }
+
+        returnToScreen(viewModel)
+
+        assertNotNull(viewModel.card("t1").applications["rp-t1"])
+        assertNull(viewModel.state.value.notice)
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun applicationSentDuringCheckIsKept() = runViewModelTest {
+        val feed = Feed(teams(1..3))
+        val viewModel = started(feed)
+        apply(viewModel, "t1")
+        feed.app.backend.on(HttpMethod.Get, ownPath) {
+            viewModel.open("t2")
+            viewModel.sendApplication()
+            ok(teamApplicationPageJson(listOf(feed.application("t1"))))
+        }
+
+        returnToScreen(viewModel)
+
+        assertEquals(1, feed.sends("t2").size)
+        assertNotNull(viewModel.card("t1").applications["rp-t1"])
+        assertNotNull(viewModel.card("t2").applications["rp-t2"])
+    }
+
+    @Test
+    fun applicationOnEvictedPageIsAlsoChecked() = runViewModelTest {
+        val feed = Feed(*pages(6))
+        val viewModel = started(feed)
+        apply(viewModel, "t1")
+        repeat(25) {
+            viewModel.next()
+            advanceUntilIdle()
+        }
+        assertFalse("t1" in viewModel.ids())
+
+        feed.pending -= "t1"
+        returnToScreen(viewModel)
+        repeat(25) {
+            viewModel.previous()
+            advanceUntilIdle()
+        }
+
+        assertEquals("t1", viewModel.currentId())
+        assertTrue(viewModel.card("t1").applications.isEmpty())
+    }
+
+    @Test
     fun newSessionTakesCardsFromServerOnly() = runViewModelTest {
         val feed = Feed(teams(1..2))
         feed.positions["t1"] = listOf("t1", "x")
@@ -783,8 +971,8 @@ class TeamFeedViewModelTest {
     @Test
     fun decisionMadeBeforeWithdrawalIsExplained() = runViewModelTest {
         mapOf(
-            "ACCEPTED" to "Команда уже приняла ваш отклик",
-            "DECLINED" to "Команда отклонила ваш отклик",
+            "ACCEPTED" to "Команда «Team t1» уже приняла ваш отклик",
+            "DECLINED" to "Команда «Team t1» отклонила ваш отклик",
         ).forEach { (status, text) ->
             val feed = Feed(teams(1..3))
             val viewModel = started(feed)

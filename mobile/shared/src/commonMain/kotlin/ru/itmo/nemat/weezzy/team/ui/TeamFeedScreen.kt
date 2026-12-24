@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
+import ru.itmo.nemat.weezzy.designsystem.WeezzyTextButton
+import ru.itmo.nemat.weezzy.designsystem.WeezzyTheme
 import ru.itmo.nemat.weezzy.feed.FeedContent
 import ru.itmo.nemat.weezzy.feed.FeedItem
 import ru.itmo.nemat.weezzy.feed.FeedLoader
@@ -38,6 +40,7 @@ import ru.itmo.nemat.weezzy.team.TeamErrors
 import ru.itmo.nemat.weezzy.team.TeamInput
 import ru.itmo.nemat.weezzy.team.application.TeamApplicationRepository
 import ru.itmo.nemat.weezzy.team.application.TeamApplicationResponse
+import ru.itmo.nemat.weezzy.team.application.TeamApplicationStatus
 import ru.itmo.nemat.weezzy.team.currentLocalDateTime
 import ru.itmo.nemat.weezzy.team.recommendation.TeamRecommendationPageResponse
 import ru.itmo.nemat.weezzy.team.recommendation.TeamRecommendationPositionResponse
@@ -49,10 +52,14 @@ data class TeamFeedCard(
     val applications: Map<String, TeamApplicationResponse> = emptyMap(),
 ) : FeedItem {
     override val entryId: String get() = recommendation.entryId
+
+    fun withoutApplications(ids: Set<String>): TeamFeedCard =
+        copy(applications = applications.filterValues { it.id !in ids })
 }
 
 data class TeamPositionForm(
     val entryId: String,
+    val teamName: String,
     val option: TeamRecommendationPositionResponse,
     val application: TeamApplicationResponse? = null,
     val message: String = "",
@@ -65,10 +72,17 @@ data class TeamPositionForm(
 
 data class TeamFeedUiState(
     val feed: FeedState<TeamFeedCard> = FeedState(),
+    val teamEntryId: String? = null,
     val form: TeamPositionForm? = null,
     val busy: Boolean = false,
 ) : FeedContent<TeamFeedCard> by feed {
     val empty: Boolean get() = exhausted && cards.isEmpty()
+    val team: TeamFeedCard? get() = teamEntryId?.let { window.card(it) }
+
+    fun withFeed(updated: FeedState<TeamFeedCard>): TeamFeedUiState = copy(
+        feed = updated,
+        teamEntryId = teamEntryId?.takeIf { it in updated.window },
+    )
 }
 
 class TeamFeedViewModel(
@@ -82,6 +96,7 @@ class TeamFeedViewModel(
 
     private var actions = 0
     private var actionJob: Job? = null
+    private var applicationsCheck: Job? = null
     private val drafts = mutableMapOf<String, String>()
     private val source = TeamFeedSource(recommendations)
     private val loader = FeedLoader(
@@ -91,8 +106,11 @@ class TeamFeedViewModel(
         nothingNewText = NO_NEW_TEAMS,
         visibleMillis = VISIBLE_MILLIS,
         state = { _state.value.feed },
-        update = { change -> _state.update { it.copy(feed = change(it.feed)) } },
-        awaitActions = { actionJob?.join() },
+        update = { change -> _state.update { it.withFeed(change(it.feed)) } },
+        awaitActions = {
+            applicationsCheck?.join()
+            actionJob?.join()
+        },
         actionCount = { actions },
     )
 
@@ -112,9 +130,23 @@ class TeamFeedViewModel(
 
     fun onCardVisible(entryId: String?) = loader.onCardVisible(entryId)
 
-    fun onScreenShown() = loader.onScreenShown()
+    fun onScreenShown() {
+        checkApplications()
+        loader.onScreenShown()
+    }
 
     fun onScreenHidden() = loader.onScreenHidden()
+
+    fun openTeam(entryId: String) {
+        _state.update {
+            if (entryId !in it.window) return
+            it.copy(teamEntryId = entryId, feed = it.feed.copy(notice = null))
+        }
+    }
+
+    fun closeTeam() {
+        _state.update { it.copy(teamEntryId = null) }
+    }
 
     fun openPosition(entryId: String, positionId: String) {
         val card = _state.value.window.card(entryId) ?: return
@@ -124,6 +156,7 @@ class TeamFeedViewModel(
             it.copy(
                 form = TeamPositionForm(
                     entryId = entryId,
+                    teamName = card.recommendation.team.name,
                     option = option,
                     application = card.applications[positionId],
                     message = drafts[positionId].orEmpty(),
@@ -139,7 +172,15 @@ class TeamFeedViewModel(
     fun onMessage(message: String) {
         val form = _state.value.form ?: return
         drafts[form.positionId] = message
-        _state.update { it.copy(form = form.copy(message = message, messageError = null)) }
+        _state.update {
+            it.copy(
+                form = form.copy(
+                    message = message,
+                    messageError = null,
+                    error = form.error.takeIf { form.profileHidden },
+                ),
+            )
+        }
     }
 
     fun sendApplication() {
@@ -164,8 +205,8 @@ class TeamFeedViewModel(
         if (_state.value.busy) return
         act {
             applications.withdraw(application.id).fold(
-                onSuccess = { onResolved(form, notice = null) },
-                onFailure = { onWithdrawFailed(form, application, it) },
+                onSuccess = { onResolved(form, it.status) },
+                onFailure = { showError(form, TeamErrors.withdrawApplication(it)) },
             )
         }
     }
@@ -224,25 +265,10 @@ class TeamFeedViewModel(
         }
     }
 
-    private suspend fun onWithdrawFailed(
-        form: TeamPositionForm,
-        application: TeamApplicationResponse,
-        error: Throwable,
-    ) {
-        val decided = if (error.hasStatus(409)) {
-            applications.application(application.id).getOrNull()
-        } else {
-            null
-        }
-        if (decided == null) {
-            showError(form, TeamErrors.withdrawApplication(error))
-        } else {
-            onResolved(form, FeedNotice(TeamErrors.decision(decided.status), false))
-        }
-    }
-
-    private fun onResolved(form: TeamPositionForm, notice: FeedNotice?) {
+    private fun onResolved(form: TeamPositionForm, status: TeamApplicationStatus) {
         setApplication(form, application = null)
+        val notice = FeedNotice(TeamErrors.decision(status, form.teamName), false)
+            .takeUnless { status == TeamApplicationStatus.WITHDRAWN }
         _state.update { it.copy(feed = it.feed.copy(notice = notice)) }
         loader.reloadPageOf(form.entryId)
     }
@@ -264,6 +290,26 @@ class TeamFeedViewModel(
             )
         }
         source.keep(_state.value.feed, form.entryId)
+    }
+
+    private fun checkApplications() {
+        applicationsCheck?.cancel()
+        val known = source.applicationIds(_state.value.sessionId)
+        if (known.isEmpty()) return
+        applicationsCheck = viewModelScope.launch {
+            applications.pendingIds().onSuccess { dropApplications(known - it) }
+        }
+    }
+
+    private fun dropApplications(ids: Set<String>) {
+        source.drop(ids)
+        _state.update { state ->
+            val window = state.cards.filter { it.applications.isNotEmpty() }
+                .fold(state.window) { window, card ->
+                    window.updateCard(card.entryId) { it.withoutApplications(ids) }
+                }
+            state.copy(feed = state.feed.copy(window = window))
+        }
     }
 
     private fun showUnavailable(form: TeamPositionForm, error: Throwable) {
@@ -294,7 +340,7 @@ private class TeamFeedSource(
     private val recommendations: TeamRecommendationRepository,
 ) : FeedSource<TeamFeedCard> {
 
-    private class KeptCard(
+    private data class KeptCard(
         val sessionId: String?,
         val cursor: String,
         val card: TeamFeedCard,
@@ -326,6 +372,19 @@ private class TeamFeedSource(
         )
     }
 
+    fun applicationIds(sessionId: String?): Set<String> = kept.values
+        .filter { it.sessionId == sessionId }
+        .flatMap { it.card.applications.values }
+        .mapTo(mutableSetOf()) { it.id }
+
+    fun drop(applicationIds: Set<String>) {
+        val updated = kept.mapValues { (_, item) ->
+            item.copy(card = item.card.withoutApplications(applicationIds))
+        }
+        kept.clear()
+        kept += updated.filterValues { it.card.applications.isNotEmpty() }
+    }
+
     private fun FeedPage<TeamFeedCard>.withKept(sessionId: String): FeedPage<TeamFeedCard> {
         val merged = items.toMutableList()
         kept.values.filter { it.sessionId == sessionId && it.cursor == cursor }.forEach { kept ->
@@ -346,13 +405,16 @@ private class TeamFeedSource(
 @Composable
 fun TeamFeedScreen(
     onOpenProfile: (String) -> Unit,
+    onOpenApplications: () -> Unit,
     viewModel: TeamFeedViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var now by remember { mutableStateOf(currentLocalDateTime()) }
+    var leaving by remember { mutableStateOf(false) }
 
     LifecycleResumeEffect(viewModel) {
         now = currentLocalDateTime()
+        leaving = false
         viewModel.onScreenShown()
         onPauseOrDispose { viewModel.onScreenHidden() }
     }
@@ -372,7 +434,7 @@ fun TeamFeedScreen(
                         card = card,
                         now = now,
                         onOpenProfile = onOpenProfile,
-                        onOpenTeam = {},
+                        onOpenTeam = { viewModel.openTeam(card.entryId) },
                         onOpenPosition = { viewModel.openPosition(card.entryId, it) },
                         onNext = viewModel::next,
                         onPrevious = viewModel::previous,
@@ -380,7 +442,40 @@ fun TeamFeedScreen(
                 }
             }
         }
-        FeedOverlay(state.notice)
+        FeedOverlay(state.notice) {
+            WeezzyTextButton(
+                text = "Мои отклики",
+                onClick = onOpenApplications,
+                color = WeezzyTheme.photo.content,
+            )
+        }
+    }
+
+    if (leaving) return
+    state.team?.let { card ->
+        TeamSheet(
+            card = card,
+            now = now,
+            notice = state.notice,
+            onOpenProfile = {
+                leaving = true
+                onOpenProfile(it)
+            },
+            onOpenPosition = { viewModel.openPosition(card.entryId, it) },
+            onDismiss = viewModel::closeTeam,
+        )
+    }
+    state.form?.let { form ->
+        TeamPositionSheet(
+            form = form,
+            busy = state.busy,
+            now = now,
+            onMessage = viewModel::onMessage,
+            onSend = viewModel::sendApplication,
+            onWithdraw = viewModel::withdrawApplication,
+            onActivateProfile = viewModel::activateProfile,
+            onDismiss = viewModel::closePosition,
+        )
     }
 }
 

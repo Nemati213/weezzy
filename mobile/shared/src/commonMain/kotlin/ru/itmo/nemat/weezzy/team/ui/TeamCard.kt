@@ -494,7 +494,7 @@ private fun PositionSkills(
 }
 
 @Composable
-private fun Caption(text: String) {
+internal fun Caption(text: String) {
     Text(
         text,
         style = WeezzyTheme.typography.bodyMedium,

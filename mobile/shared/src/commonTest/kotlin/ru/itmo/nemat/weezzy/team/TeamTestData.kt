@@ -45,8 +45,8 @@ fun teamApplicationJson(
     resolvedAt: String? = null,
     positionId: String = "rp1",
 ) =
-    """{"id":"$id","teamId":"t1","requestId":"r1","positionId":"$positionId",""" +
-        """"teamPositionId":"tp1",""" +
+    """{"id":"$id","teamId":"t1","teamName":"Team $id","requestId":"r1",""" +
+        """"positionId":"$positionId","teamPositionId":"tp1","positionName":"Position $id",""" +
         """"applicantProfileId":"me","message":${stringJson(message)},"status":"$status",""" +
         """"createdAt":"2026-12-25T12:00:00","resolvedAt":${stringJson(resolvedAt)}}"""
 

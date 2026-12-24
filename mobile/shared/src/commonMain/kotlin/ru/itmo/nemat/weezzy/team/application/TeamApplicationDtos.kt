@@ -12,9 +12,11 @@ data class CreateTeamApplicationRequest(val message: String? = null)
 data class TeamApplicationResponse(
     val id: String,
     val teamId: String,
+    val teamName: String,
     val requestId: String,
     val positionId: String,
     val teamPositionId: String,
+    val positionName: String,
     val applicantProfileId: String,
     val message: String? = null,
     val status: TeamApplicationStatus,

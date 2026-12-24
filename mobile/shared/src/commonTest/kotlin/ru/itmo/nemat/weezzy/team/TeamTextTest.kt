@@ -2,9 +2,12 @@ package ru.itmo.nemat.weezzy.team
 
 import kotlinx.datetime.LocalDateTime
 import ru.itmo.nemat.weezzy.network.WeezzyJson
+import ru.itmo.nemat.weezzy.team.application.TeamApplicationResponse
 import ru.itmo.nemat.weezzy.team.recommendation.TeamRecommendationPositionResponse
+import ru.itmo.nemat.weezzy.team.recommendation.TeamRecommendationResponse
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class TeamTextTest {
 
@@ -48,6 +51,19 @@ class TeamTextTest {
     }
 
     @Test
+    fun applicationStatusNamesItsDay() {
+        fun text(status: String, resolvedAt: String? = null) =
+            WeezzyJson.decodeFromString<TeamApplicationResponse>(
+                teamApplicationJson("a1", status, resolvedAt = resolvedAt),
+            ).statusText(now)
+
+        assertEquals("На рассмотрении с 25 декабря", text("PENDING"))
+        assertEquals("Принят 26 декабря", text("ACCEPTED", "2026-12-26T00:10:00"))
+        assertEquals("Отклонён 1 января 2027", text("DECLINED", "2027-01-01T09:00:00.123"))
+        assertEquals("Отозван 25 декабря", text("WITHDRAWN", "2026-12-25T13:00:00"))
+    }
+
+    @Test
     fun countsAreDeclined() {
         val seats = mapOf(
             1L to "1 место", 2L to "2 места", 4L to "4 места", 5L to "5 мест", 11L to "11 мест",
@@ -76,6 +92,24 @@ class TeamTextTest {
             listOf("Skill k3" to true, "Skill k2" to false, "Skill k1" to false),
             reversed.orderedSkills().map { it.name to it.common },
         )
+    }
+
+    @Test
+    fun commonSkillsAreListedOnlyWhenPresent() {
+        assertEquals(
+            "Общие навыки: Skill k1, Skill k2",
+            option(matched = listOf("k1", "k2"), unmatched = listOf("k3")).commonSkillsText(),
+        )
+        assertNull(option(unmatched = listOf("k3")).commonSkillsText())
+    }
+
+    @Test
+    fun ownerIsMarkedAmongMembers() {
+        val team = WeezzyJson.decodeFromString<TeamRecommendationResponse>(teamCardJson("t1")).team
+        val owner = team.members.single()
+
+        assertEquals("Designer, владелец", team.roleText(owner))
+        assertEquals("Designer", team.roleText(owner.copy(profileId = "other")))
     }
 
     @Test

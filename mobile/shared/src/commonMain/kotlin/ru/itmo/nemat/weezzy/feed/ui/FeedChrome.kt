@@ -60,19 +60,26 @@ fun FeedOverlay(notice: FeedNotice?, actions: @Composable RowScope.() -> Unit = 
             actions()
         }
         if (notice != null) {
-            WeezzyMessage(
-                notice.text,
-                kind = if (notice.error) WeezzyMessageKind.ERROR else WeezzyMessageKind.INFO,
+            FeedNoticeMessage(
+                notice,
                 modifier = Modifier
                     .widthIn(max = 480.dp)
                     .padding(
                         horizontal = WeezzyTheme.spacing.lg,
                         vertical = WeezzyTheme.spacing.sm,
-                    )
-                    .semantics { liveRegion = LiveRegionMode.Polite },
+                    ),
             )
         }
     }
+}
+
+@Composable
+fun FeedNoticeMessage(notice: FeedNotice, modifier: Modifier = Modifier) {
+    WeezzyMessage(
+        notice.text,
+        kind = if (notice.error) WeezzyMessageKind.ERROR else WeezzyMessageKind.INFO,
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 @Composable

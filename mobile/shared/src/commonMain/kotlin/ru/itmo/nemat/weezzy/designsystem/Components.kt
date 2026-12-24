@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -575,12 +576,13 @@ fun WeezzySecondaryButton(
 @Composable
 fun WeezzyListRow(
     title: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     enabled: Boolean = true,
     destructive: Boolean = false,
-    showArrow: Boolean = true,
+    showArrow: Boolean = onClick != null,
+    icon: ImageVector = WeezzyIcons.Forward,
     leading: (@Composable () -> Unit)? = null,
     caption: String? = null,
     titleMaxLines: Int = Int.MAX_VALUE,
@@ -593,7 +595,13 @@ fun WeezzyListRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = minHeight)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .then(
+                if (onClick == null) {
+                    Modifier.semantics(mergeDescendants = true) {}
+                } else {
+                    Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                },
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
     ) {
@@ -639,7 +647,7 @@ fun WeezzyListRow(
         }
         if (showArrow) {
             Icon(
-                WeezzyIcons.Forward,
+                icon,
                 contentDescription = null,
                 tint = WeezzyTheme.colors.onBackground.copy(alpha = 0.6f * alpha),
                 modifier = Modifier.size(18.dp),
@@ -789,14 +797,20 @@ fun WeezzyConfirmDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WeezzyBottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun WeezzyBottomSheet(
+    onDismiss: () -> Unit,
+    bottom: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = bottom != null),
         containerColor = WeezzyTheme.colors.surfaceContainer,
         contentColor = WeezzyTheme.colors.onSurface,
     ) {
         Column(
             modifier = Modifier
+                .weight(1f, fill = false)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(
@@ -807,5 +821,18 @@ fun WeezzyBottomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.()
             verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
             content = content,
         )
+        if (bottom != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = WeezzyTheme.spacing.lg,
+                        end = WeezzyTheme.spacing.lg,
+                        bottom = WeezzyTheme.spacing.md,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.sm),
+                content = bottom,
+            )
+        }
     }
 }

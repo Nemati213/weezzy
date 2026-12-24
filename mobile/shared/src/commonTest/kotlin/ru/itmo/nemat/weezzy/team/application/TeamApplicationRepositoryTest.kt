@@ -39,6 +39,8 @@ class TeamApplicationRepositoryTest {
         assertEquals("a1", application.id)
         assertEquals("rp1", application.positionId)
         assertEquals("tp1", application.teamPositionId)
+        assertEquals("Team a1", application.teamName)
+        assertEquals("Position a1", application.positionName)
         assertEquals("Помогу с дизайном", application.message)
         assertEquals(TeamApplicationStatus.PENDING, application.status)
         assertNull(application.resolvedAt)
@@ -76,6 +78,28 @@ class TeamApplicationRepositoryTest {
         val request = app.backend.requests.single()
         assertEquals("", request.body)
         assertEquals("Bearer a1", request.data.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun withdrawOfDecidedApplicationReturnsDecision() = runViewModelTest {
+        val app = TestApp()
+        app.backend.on(HttpMethod.Post, withdrawPath, fail(409))
+        app.backend.on(HttpMethod.Get, applicationPath, ok(teamApplicationJson("a1", "ACCEPTED")))
+
+        val application = app.teamApplicationRepository.withdraw("a1").getOrThrow()
+
+        assertEquals(TeamApplicationStatus.ACCEPTED, application.status)
+    }
+
+    @Test
+    fun withdrawKeepsConflictWhenDecisionIsUnknown() = runViewModelTest {
+        val app = TestApp()
+        app.backend.on(HttpMethod.Post, withdrawPath, fail(409))
+        app.backend.on(HttpMethod.Get, applicationPath) { throw IOException("offline") }
+
+        val error = app.teamApplicationRepository.withdraw("a1").exceptionOrNull()
+
+        assertEquals(409, assertIs<AppError.Http>(error).status)
     }
 
     @Test
@@ -153,6 +177,22 @@ class TeamApplicationRepositoryTest {
     }
 
     @Test
+    fun pendingIdsAreCollectedFromEveryPage() = runViewModelTest {
+        val app = TestApp()
+        app.backend.on(HttpMethod.Get, ownPath) { request ->
+            val page = request.data.url.parameters["page"]?.toInt() ?: 0
+            ok(
+                teamApplicationPageJson(
+                    listOf(teamApplicationJson("a$page")), page = page, hasNext = page < 2,
+                ),
+            )
+        }
+
+        assertEquals(setOf("a0", "a1", "a2"), app.teamApplicationRepository.pendingIds().getOrThrow())
+        assertTrue(app.backend.requests.all { it.data.url.parameters["status"] == "PENDING" })
+    }
+
+    @Test
     fun backendErrorsAreMapped() = runViewModelTest {
         listOf(400, 401, 403, 404, 409, 500).forEach { status ->
             operations.forEach { (method, path, call) ->
@@ -187,5 +227,6 @@ class TeamApplicationRepositoryTest {
         Operation(HttpMethod.Get, applicationPath) { it.application("a1") },
         Operation(HttpMethod.Get, ownPath) { it.ownApplications(null, page = 0, size = 20) },
         Operation(HttpMethod.Get, ownPath) { it.findPending("rp1") },
+        Operation(HttpMethod.Get, ownPath) { it.pendingIds() },
     )
 }

@@ -52,6 +52,7 @@ import ru.itmo.nemat.weezzy.team.application.TeamApplicationApi
 import ru.itmo.nemat.weezzy.team.application.TeamApplicationRepository
 import ru.itmo.nemat.weezzy.team.recommendation.TeamRecommendationApi
 import ru.itmo.nemat.weezzy.team.recommendation.TeamRecommendationRepository
+import ru.itmo.nemat.weezzy.team.ui.TeamApplicationsViewModel
 import ru.itmo.nemat.weezzy.team.ui.TeamFeedViewModel
 
 private val StorageClient = named("storage")
@@ -133,6 +134,7 @@ private val teamModule = module {
     single { TeamApplicationApi(get()) }
     single { TeamApplicationRepository(get()) }
     viewModelOf(::TeamFeedViewModel)
+    viewModelOf(::TeamApplicationsViewModel)
 }
 
 private val moderationModule = module {

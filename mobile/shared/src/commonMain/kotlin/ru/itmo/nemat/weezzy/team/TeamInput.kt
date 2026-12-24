@@ -19,7 +19,7 @@ object TeamInput {
 object TeamErrors {
     const val NOT_SENT = "Отклик не отправлен. Попробуйте ещё раз"
     const val PROFILE_HIDDEN =
-        "Ваш профиль скрыт, поэтому откликнуться нельзя. Откройте его и попробуйте снова"
+        "Ваш профиль скрыт, поэтому откликнуться нельзя. Сделайте его видимым и попробуйте снова"
     const val PROFILE_INCOMPLETE =
         "Профиль не заполнен, поэтому откликнуться нельзя. Заполните его во вкладке «Профиль»"
     private const val ALREADY_DECIDED = "Команда уже ответила на этот отклик"
@@ -43,10 +43,10 @@ object TeamErrors {
         else -> common(error)
     }
 
-    fun decision(status: TeamApplicationStatus): String = when (status) {
-        TeamApplicationStatus.ACCEPTED -> "Команда уже приняла ваш отклик"
-        TeamApplicationStatus.DECLINED -> "Команда отклонила ваш отклик"
-        else -> ALREADY_DECIDED
+    fun decision(status: TeamApplicationStatus, teamName: String): String = when (status) {
+        TeamApplicationStatus.ACCEPTED -> "Команда «$teamName» уже приняла ваш отклик"
+        TeamApplicationStatus.DECLINED -> "Команда «$teamName» отклонила ваш отклик"
+        else -> "Команда «$teamName» уже ответила на ваш отклик"
     }
 
     fun common(error: Throwable): String = when {
