@@ -39,6 +39,7 @@ img { pointer-events: none; width: 24px; filter: brightness(0) invert(1) }
   position: relative; flex: 1; min-height: 0; overflow: hidden;
   touch-action: none; user-select: none; -webkit-user-select: none;
   border-radius: 0 0 20px 20px; cursor: grab; background: #050507;
+  container: feed / size;
 }
 .feed:active { cursor: grabbing }
 .track, .page, .portrait, .end { width: 100%; height: 100% }
@@ -61,7 +62,7 @@ img { pointer-events: none; width: 24px; filter: brightness(0) invert(1) }
   pointer-events: none;
 }
 .brand { width: 91px }
-.bar button { pointer-events: auto }
+.bar button { pointer-events: auto; padding: 0 9px; font-size: 15px; text-shadow: 0 1px 5px #0008 }
 .inbox img { width: 28px }
 .summary {
   position: absolute; bottom: 26px; left: 20px; right: 76px;
@@ -95,8 +96,80 @@ h3 { margin: 32px 0 8px; font-size: 19px }
 .wait h2, .end h2 { margin: 0 0 16px }
 p { margin: 12px 0; line-height: 1.5 }
 .content p { color: #d3d3d8 }
-.members { display: flex; margin-top: 16px; gap: 6px }
-.member { flex: 1; height: clamp(136px, 22dvh, 190px); border-radius: 16px }
+.team { display: flex; flex-direction: column; height: 100%; background: #0c0c0f }
+.members { display: flex; gap: 2px; flex: 1000 1 0; min-height: calc(74px + 1.9em); max-height: 50%; position: relative }
+.feed .members:not(.bare)::after {
+  content: ""; position: absolute; inset: 0 0 auto; height: 110px; pointer-events: none;
+  background: linear-gradient(#000a, transparent);
+}
+.member { flex: 1; min-width: 0; container: member / inline-size; position: relative; overflow: hidden; background: var(--panel) }
+.member:active { transform: none }
+.shot { position: absolute; inset: 0 }
+.shot.photo { position: absolute }
+.shot::before {
+  --h: max(101cqh, 180cqw);
+  top: clamp(100cqh - var(--h), 52cqh - .33 * var(--h), 0px); transform: translateX(-50%);
+}
+.faceless { display: grid; place-items: center; background: var(--panel) }
+.faceless img { width: 56px; opacity: .4 }
+.member:has(.photo.shot)::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 84px;
+  background: linear-gradient(transparent, #000c);
+}
+.label {
+  position: absolute; z-index: 1; inset: auto 10px 10px 12px; text-align: left;
+  font-size: 13px; font-weight: 400; line-height: 1.25; color: #ffffffe0;
+}
+.label b, .label small { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.label b { font-size: 15px; font-weight: 600; color: #fff }
+.stack { display: flex }
+.stack > * { width: 42px; height: 42px; flex: none; border: 2px solid var(--panel); background-color: #47474f }
+.stack > * + * { margin-left: -16px }
+.stack .faceless img { width: 20px; opacity: .7 }
+.about { flex: 1 0 auto; display: flex; flex-direction: column; padding: 14px 20px 16px }
+.team .name { justify-content: start; text-align: left; line-height: 1.12; font-size: 28px; min-height: 48px }
+.team .name span, .about p, .role span, .hint {
+  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.team .name span, .role span, .hint { -webkit-line-clamp: 2 }
+.about p { -webkit-line-clamp: 3; margin: 6px 0 0; line-height: 1.4; color: #d3d3d8 }
+.position {
+  display: block; width: 100%; margin-top: 16px; padding: 14px 16px 16px;
+  text-align: left; font-weight: 400; background: var(--panel); border-radius: 20px;
+}
+.position:active { transform: scale(.98) }
+.position .caption { margin: 0; font-size: 14px }
+.role { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 3px 0 4px; font-size: 19px; font-weight: 600; line-height: 1.2 }
+.role img { width: 18px; opacity: .6 }
+.hint { margin-top: 10px; font-size: 15px; color: #d3d3d8 }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px }
+.tag {
+  max-width: 100%; padding: 5px 12px; border-radius: 99px; background: #3a3a41;
+  font-size: 14px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tag.brief { display: none }
+.tag.common { background: #5b8dff; color: #0c1a38; font-weight: 600 }
+.about .row { min-height: 56px; margin-top: 6px; font-size: 16px }
+.about .row span { min-width: 0 }
+.about .row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; margin-top: 2px }
+.about .primary { width: 100%; flex: none; margin: auto 0 0 }
+.feed .about > :nth-last-child(2) { margin-bottom: 14px }
+.primary.quiet { background: var(--panel); color: #fff }
+.tight .about { padding: 6px 20px 12px }
+.tight .position { margin-top: 12px; padding: 12px 16px 14px }
+.tight .about .row { min-height: 48px }
+.tight .shot.faceless img { width: 28px }
+.tight .stack > * { width: 32px; height: 32px }
+.team.title .name { font-size: 24px }
+.team.title .name span { -webkit-line-clamp: 1 }
+.goal .about p { -webkit-line-clamp: 2 }
+.skills .late, .others .row small, .nogoal .about p, .nonote .note { display: none }
+.skills .brief { display: inline-block; flex: none }
+.oneline .tags { flex-wrap: nowrap }
+.oneline .tag:first-child { flex: none }
+@container member (max-width: 5em) {
+  .label small { display: none }
+}
 .row { justify-content: start; gap: 14px; width: 100%; min-height: 72px; text-align: left; font-size: 17px }
 .row span:not(.photo) { flex: 1 }
 .row img { width: 18px; opacity: .6 }
@@ -124,6 +197,14 @@ dialog .primary { width: 100%; margin: 23px 0 0 }
 .dismiss { position: absolute; right: 10px; top: 14px }
 .dismiss img { width: 19px }
 .large { height: min(42dvh, 400px); border-radius: 16px }
+.large.faceless { height: 180px }
+dialog p { white-space: pre-line; overflow-wrap: anywhere }
+dialog .tags { margin-top: 10px }
+textarea {
+  display: block; width: 100%; margin-top: 9px; padding: 14px 16px; border: 0; border-radius: 16px; resize: none;
+  font: inherit; letter-spacing: inherit; color: #fff; background: var(--panel);
+}
+textarea:focus-visible { outline: 2px solid #82adff; outline-offset: -2px }
 @media (max-width: 560px), (max-height: 610px) {
   main { width: min(100%, 480px); height: 100dvh; border-radius: 0 }
   dialog { width: min(100%, 480px); bottom: 0; border-radius: 24px 24px 0 0; padding-bottom: max(28px, env(safe-area-inset-bottom)) }
@@ -133,6 +214,9 @@ dialog .primary { width: 100%; margin: 23px 0 0 }
   .summary { bottom: 13px }
   .votes { bottom: 10px; gap: 2px }
   nav button { min-height: 48px }
+}
+@container feed (max-height: 40em) {
+  .bar { top: env(safe-area-inset-top); height: 54px }
 }
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] { animation: rise .24s cubic-bezier(.15,.7,.25,1) }
