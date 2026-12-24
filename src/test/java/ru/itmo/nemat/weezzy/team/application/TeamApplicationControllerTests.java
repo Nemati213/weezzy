@@ -1,5 +1,7 @@
 package ru.itmo.nemat.weezzy.team.application;
 
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -7,6 +9,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -70,6 +73,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -124,6 +128,8 @@ class TeamApplicationControllerTests {
 	@Autowired
 	private TransactionTemplate transactionTemplate;
 	@Autowired
+	private EntityManagerFactory entityManagerFactory;
+	@Autowired
 	private OutboxEventRepository eventRepository;
 	@Autowired
 	private NotificationRepository notificationRepository;
@@ -157,6 +163,8 @@ class TeamApplicationControllerTests {
 				.andExpect(header().exists("Location"))
 				.andExpect(jsonPath("$.message").value("I can help"))
 				.andExpect(jsonPath("$.applicantProfileId").value(fixture.applicant().id()))
+				.andExpect(jsonPath("$.teamName").value("Team"))
+				.andExpect(jsonPath("$.positionName").value("Backend"))
 				.andExpect(jsonPath("$.status").value("PENDING"))
 				.andExpect(jsonPath("$.email").doesNotExist())
 				.andExpect(jsonPath("$.telegram").doesNotExist())
@@ -281,6 +289,61 @@ class TeamApplicationControllerTests {
 				.andExpect(status().isNotFound());
 		mockMvc.perform(other.applicant().owner().authorize(get("/api/team-applications/me")))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"closed", "expired", "archived", "blocked", "owner-inactive",
+			"owner-sanction", "deleted-owner"})
+	void ownListNamesTeamAndPositionEvenWhenTeamIsUnavailable(String restriction)
+			throws Exception {
+		Fixture fixture = fixture(1);
+		UUID id = apply(fixture).id();
+		restrict(fixture, restriction);
+		mockMvc.perform(fixture.applicant().owner().authorize(
+						get("/api/team-applications/me").param("status", "PENDING")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].id").value(id.toString()))
+				.andExpect(jsonPath("$.content[0].teamName").value("Team"))
+				.andExpect(jsonPath("$.content[0].positionName").value("Backend"));
+		act(fixture.applicant(), id, "withdraw").andExpect(status().isOk())
+				.andExpect(jsonPath("$.teamName").value("Team"))
+				.andExpect(jsonPath("$.positionName").value("Backend"));
+	}
+
+	@Test
+	void listsLoadNamesWithFixedNumberOfQueries() throws Exception {
+		Fixture fixture = fixture(1);
+		UUID applicantId = userId(fixture.applicant());
+		UUID ownerId = userId(fixture.owner());
+		apply(fixture);
+		long ownSingle = countQueries(() -> assertThat(service.findOwn(
+				applicantId, null, PageRequest.of(0, 20)).content()).hasSize(1));
+		long ownerSingle = countQueries(() -> assertThat(service.findForRequest(
+				ownerId, fixture.requestId(), null, null, PageRequest.of(0, 20))
+				.content()).hasSize(1));
+
+		for (String name : List.of("Designer", "Analyst", "Tester")) {
+			TestProfile owner = profile("Owner " + name);
+			UUID teamId = teamService.createForUser(userId(owner),
+					new CreateTeamRequest("Team " + name, null, "Build project", "Lead")).id();
+			var request = requestService.createForUser(userId(owner), teamId,
+					new CreateRecruitmentRequest("Request", null, LocalDateTime.now().plusDays(2),
+							Set.of(createPosition(owner, teamId, name, 1))));
+			service.send(applicantId, request.positions().getFirst().id(),
+					new CreateTeamApplicationRequest(null));
+			service.send(userId(profile("Applicant " + name)), fixture.positionId(),
+					new CreateTeamApplicationRequest(null));
+		}
+		assertThat(countQueries(() -> assertThat(service.findOwn(
+				applicantId, null, PageRequest.of(0, 20)).content())
+				.extracting(TeamApplicationResponse::teamName,
+						TeamApplicationResponse::positionName)
+				.containsExactlyInAnyOrder(tuple("Team", "Backend"),
+						tuple("Team Designer", "Designer"), tuple("Team Analyst", "Analyst"),
+						tuple("Team Tester", "Tester")))).isEqualTo(ownSingle);
+		assertThat(countQueries(() -> assertThat(service.findForRequest(
+				ownerId, fixture.requestId(), null, null, PageRequest.of(0, 20))
+				.content()).hasSize(4))).isEqualTo(ownerSingle);
 	}
 
 	@ParameterizedTest
@@ -745,6 +808,18 @@ class TeamApplicationControllerTests {
 
 	private void assertOneSuccess(List<RuntimeException> results) {
 		assertThat(results.stream().filter(result -> result == null).count()).isEqualTo(1);
+	}
+
+	private long countQueries(Runnable action) {
+		var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+		statistics.setStatisticsEnabled(true);
+		try {
+			statistics.clear();
+			action.run();
+			return statistics.getPrepareStatementCount();
+		} finally {
+			statistics.setStatisticsEnabled(false);
+		}
 	}
 
 	private RuntimeException capture(Runnable action) {

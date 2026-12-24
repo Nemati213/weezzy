@@ -9,9 +9,11 @@ import java.util.UUID;
 public record TeamApplicationResponse(
 		UUID id,
 		UUID teamId,
+		String teamName,
 		UUID requestId,
 		UUID positionId,
 		UUID teamPositionId,
+		String positionName,
 		UUID applicantProfileId,
 		String message,
 		TeamApplicationStatus status,
@@ -20,10 +22,11 @@ public record TeamApplicationResponse(
 ) {
 	public static TeamApplicationResponse from(TeamApplication application) {
 		var position = application.getPosition();
+		var team = position.getRequest().getTeam();
 		return new TeamApplicationResponse(
-				application.getId(), position.getRequest().getTeam().getId(),
+				application.getId(), team.getId(), team.getName(),
 				position.getRequest().getId(), position.getId(),
-				position.getPosition().getId(),
+				position.getPosition().getId(), position.getPosition().getName(),
 				application.getApplicantProfile().getId(), application.getMessage(),
 				application.getStatus(), application.getCreatedAt(), application.getResolvedAt()
 		);

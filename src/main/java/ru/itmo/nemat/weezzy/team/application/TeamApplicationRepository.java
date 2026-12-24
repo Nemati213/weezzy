@@ -41,7 +41,8 @@ public interface TeamApplicationRepository extends JpaRepository<TeamApplication
 	@Query("SELECT application FROM TeamApplication application WHERE application.id = :id")
 	Optional<TeamApplication> findByIdForUpdate(@Param("id") UUID id);
 
-	@EntityGraph(attributePaths = {"position", "position.request", "position.request.team"})
+	@EntityGraph(attributePaths = {
+			"position", "position.position", "position.request", "position.request.team"})
 	@Query("""
 			SELECT application FROM TeamApplication application
 			WHERE application.applicantProfile.id = :profileId
@@ -53,7 +54,8 @@ public interface TeamApplicationRepository extends JpaRepository<TeamApplication
 			Pageable pageable
 	);
 
-	@EntityGraph(attributePaths = {"position", "position.request", "position.request.team"})
+	@EntityGraph(attributePaths = {
+			"position", "position.position", "position.request", "position.request.team"})
 	@Query("""
 			SELECT application FROM TeamApplication application
 			WHERE application.position.request.id = :requestId
