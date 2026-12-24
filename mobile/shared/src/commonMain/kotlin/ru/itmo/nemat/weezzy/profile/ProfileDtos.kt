@@ -110,7 +110,9 @@ enum class SignalKind(val catalogPath: String, val profilePath: String) {
     GOALS("api/goals", "api/profiles/me/goals"),
 }
 
-fun ProfileResponse.orderedPhotos(): List<ProfilePhotoResponse> = photos.sortedWith(
+fun ProfileResponse.orderedPhotos(): List<ProfilePhotoResponse> = photos.ordered()
+
+fun List<ProfilePhotoResponse>.ordered(): List<ProfilePhotoResponse> = sortedWith(
     compareByDescending<ProfilePhotoResponse> { it.avatar }.thenBy { it.position }
 )
 

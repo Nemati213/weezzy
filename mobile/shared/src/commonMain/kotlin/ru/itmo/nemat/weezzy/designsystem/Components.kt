@@ -493,7 +493,7 @@ fun WeezzyChip(
 }
 
 @Composable
-fun WeezzyTag(text: String, highlighted: Boolean = false) {
+fun WeezzyTag(text: String, highlighted: Boolean = false, maxLines: Int = Int.MAX_VALUE) {
     val colors = WeezzyTheme.colors
     Surface(
         color = if (highlighted) colors.tertiary else colors.secondaryContainer,
@@ -503,6 +503,8 @@ fun WeezzyTag(text: String, highlighted: Boolean = false) {
         Text(
             text = text,
             style = WeezzyTheme.typography.bodyMedium,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(
                 horizontal = WeezzyTheme.spacing.md - WeezzyTheme.spacing.xs,
                 vertical = WeezzyTheme.spacing.xs + 2.dp,
@@ -546,12 +548,13 @@ fun WeezzyListRow(
     titleMaxLines: Int = Int.MAX_VALUE,
     subtitleMaxLines: Int = Int.MAX_VALUE,
     marked: Boolean = false,
+    minHeight: Dp = 72.dp,
 ) {
     val alpha = if (enabled) 1f else 0.38f
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
+            .heightIn(min = minHeight)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WeezzyTheme.spacing.md),
@@ -685,12 +688,13 @@ fun WeezzyAvatar(
     size: Dp,
     modifier: Modifier = Modifier,
     placeholder: ImageVector? = null,
+    background: Color = WeezzyTheme.colors.surfaceContainerHigh,
 ) {
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(WeezzyTheme.colors.surfaceContainerHigh),
+            .background(background),
         contentAlignment = Alignment.Center,
     ) {
         if (url == null && placeholder != null) {

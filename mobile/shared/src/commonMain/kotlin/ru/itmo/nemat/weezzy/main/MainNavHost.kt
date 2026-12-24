@@ -44,6 +44,7 @@ import ru.itmo.nemat.weezzy.profile.ui.ProfileSection
 import ru.itmo.nemat.weezzy.profile.ui.UserProfileScreen
 import ru.itmo.nemat.weezzy.profile.ui.UserSearchScreen
 import ru.itmo.nemat.weezzy.recommendation.ui.PeopleFeedScreen
+import ru.itmo.nemat.weezzy.team.ui.TeamFeedScreen
 
 @Serializable
 data object OnboardingRoute
@@ -217,9 +218,8 @@ private fun MainNavHost(userId: String, onboardingRequired: Boolean, onLogout: (
                     )
                 }
                 composable<TeamsRoute> {
-                    ComingSoonScreen(
-                        title = "Команды",
-                        description = "Скоро здесь будут ваши команды, подбор и объявления о наборе",
+                    TeamFeedScreen(
+                        onOpenProfile = { id -> navController.navigate(UserProfileRoute(id)) },
                     )
                 }
                 composable<LunchRoute> {

@@ -75,6 +75,10 @@ object WeezzyIcons {
         icon("Back", "M10,5l-7,7 7,7M3,12h18")
     }
 
+    val Check: ImageVector by lazy {
+        icon("Check", "M3,12l6,6L21,6")
+    }
+
     val Matches: ImageVector by lazy {
         icon(
             "Matches",
